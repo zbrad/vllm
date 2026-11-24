@@ -110,6 +110,21 @@ if [[ -f "${FA2_LIB}" ]]; then
 else
     echo "NOTE: ${FA2_LIB#"${UNPACK_DIR}"/} is not in the wheel; FLASH_ATTN_FA2_NATIVE_ONLY stays False." >&2
 fi
+# Pre-built skinny GEMM kernels (vllm/ext/model_executor/kernels/linear/skinny_gemm_prebuilt_ext.py): the CuTe DSL units
+# listed in tuned/cutedsl_units/ are compiled once here, on this GPU, by the unpacked wheel's own code (PYTHONPATH, -P, cwd
+# /: not the checkout), and shipped, so a start loads them instead of compiling. cuobjdump cannot read these files, so
+# the export tool checks each holds SASS for the variant's arch and no PTX. gb10 only: the skinny GEMM has plans for
+# sm_121 only (cute_dsl/skinny_gemm_plans.py).
+if [[ "${GPU_TUNED_VARIANT}" == "gb10" ]]; then
+    PREBUILT_DIR="${UNPACKED}/vllm/ext/model_executor/kernels/linear/skinny_gemm_prebuilt"
+    UNIT_LISTS=("${REPO_ROOT}"/tuned/cutedsl_units/*.txt)
+    [[ -f "${UNIT_LISTS[0]}" ]] || { echo "ERROR: no unit lists in tuned/cutedsl_units/." >&2; exit 1; }
+    [[ ! -e "${PREBUILT_DIR}" ]] || { echo "ERROR: ${PREBUILT_DIR#"${UNPACK_DIR}"/} is already in ${BUILT_NAME}." >&2; exit 1; }
+    (cd / && PYTHONPATH="${UNPACKED}" python -P "${REPO_ROOT}/tuned/export_cutedsl_kernels.py" \
+        "${GPU_TUNED_CUDA_ARCH}" "${PREBUILT_DIR}" "${UNIT_LISTS[@]}") \
+        || { echo "ERROR: exporting the pre-built skinny GEMM kernels failed." >&2; exit 1; }
+    echo "OK: $(find "${PREBUILT_DIR}" -name '*.so' | wc -l) pre-built skinny GEMM kernels shipped (sm_${GPU_TUNED_CUDA_ARCH} SASS, no PTX)"
+fi
 for so in "${CHECK_LIBS[@]}"; do
     [[ -f "${so}" ]] || { echo "ERROR: ${so#"${UNPACK_DIR}"/} not found inside ${BUILT_NAME}." >&2; exit 1; }
     gpu_tuned_so_has_device_code "${so}" || { echo "ERROR: ${so#"${UNPACK_DIR}"/} has no device code: the stamp would not describe a GPU build." >&2; exit 1; }
