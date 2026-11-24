@@ -13,9 +13,10 @@ class names a unit and loads its shared object with
 ``cute.runtime.load_module``. A unit that is not shipped is compiled as before.
 
 Measured on gb10 (2026-11-23, Nemotron-3-Super NVFP4, median time per output
-token at 1, 2 and 4 requests): loaded units ran within 0.5% of compiled ones
-at 1 and 2 requests and 1.4-2.4% slower at 4 (one run, unresolved); engine
-init was about 3 s shorter. Kept out of the upstream file so merges stay
+token at 1, 2 and 4 requests; three compiled-kernel control runs gave
+58.86-59.12, 69.40-71.12 and 86.03-86.87 ms): two runs with loaded units gave
+58.87/70.63/88.11 and 58.72/70.71/84.50 ms, so no difference beyond run-to-run
+noise; engine init was about 3 s shorter. Kept out of the upstream file so merges stay
 conflict-free; skinny_gemm.py only calls ``SkinnyGemmPrebuiltExt.load``.
 """
 
