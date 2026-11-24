@@ -608,6 +608,14 @@ class Worker(WorkerBase):
     # FIXME(youkaichao & ywang96): Use TorchDispatchMode instead of memory pool
     # to hijack tensor allocation.
     def load_model(self, *, load_dummy_weights: bool = False) -> None:
+        # zbrad/vllm tuned-builds: before any kernel warmup can compile one. See
+        # TunedFlags.CUTEDSL_COMPILE_BLOCKED.
+        from vllm.ext.tuned_flags import TunedFlags
+
+        if TunedFlags.CUTEDSL_COMPILE_BLOCKED:
+            from vllm.ext.cutedsl_gate import CutedslGate
+
+            CutedslGate.install()
         with (
             self._maybe_get_memory_pool_context(tag="weights"),
             set_current_vllm_config(self.vllm_config),

@@ -15,6 +15,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 STUB = REPO_ROOT / "vllm" / "ext" / "tuned_flags.py"
 PACKAGE_SH = REPO_ROOT / "tuned" / "package.sh"
 FLAG_NAMES = (
+    "CUTEDSL_COMPILE_BLOCKED",
     "FLASH_ATTN_FA2_NATIVE_ONLY",
     "FLASHINFER_DISABLE_JIT",
     "NCCL_SINGLE_RANK_FEW_CHANNELS",
@@ -42,3 +43,11 @@ def test_package_sh_checks_the_fa2_library_before_asserting_it() -> None:
     loop = script.index('for so in "${CHECK_LIBS[@]}"')
     assert re.search(r"cuobjdump --list-ptx", script[loop:])
     assert check < loop < script.index("FLASH_ATTN_FA2_NATIVE_ONLY: bool = True")
+
+
+def test_package_sh_blocks_cutedsl_only_after_shipping_prebuilt_units() -> None:
+    script = PACKAGE_SH.read_text()
+    shipped = script.index("    CUTEDSL_PREBUILT=1\n")
+    export = script.index("tuned/export_cutedsl_kernels.py")
+    gate = script.index('if [[ "${CUTEDSL_PREBUILT}" -eq 1 && "${GPU_TUNED_CUTEDSL_COMPILE_BLOCKED:-false}" == "true" ]]')
+    assert export < shipped < gate < script.index("CUTEDSL_COMPILE_BLOCKED: bool = True")

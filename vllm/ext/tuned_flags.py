@@ -40,3 +40,11 @@ class TunedFlags:
     # ~3% slower on a hybrid Mamba MoE, 14-17 s faster cold start, no per-model
     # torch.compile cache to build or ship. An explicit mode (-cc.mode=3) still wins.
     TORCH_COMPILE_OFF_BY_DEFAULT: bool = False
+
+    # Any CuTe DSL kernel compile (cutlass.cute.compile) is a hard error, raised
+    # naming the kernel (vllm/ext/cutedsl_gate.py, installed by the worker before
+    # the model loads), and a skinny GEMM unit the wheel does not ship pre-built is
+    # one too. Set only for a wheel that ships the pre-built units of
+    # tuned/cutedsl_units/ and whose variant opts in (repo.env): a model with a
+    # unit not listed there, or any other CuTe DSL kernel, then fails to start.
+    CUTEDSL_COMPILE_BLOCKED: bool = False
