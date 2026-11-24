@@ -105,11 +105,23 @@ class SkinnyGemmPrebuiltExt:
         """Return the shipped kernel for this unit, or None if it is not shipped.
 
         A unit that is not shipped is logged with its name, which is the line
-        to add to a ``tuned/cutedsl_units/`` list.
+        to add to a ``tuned/cutedsl_units/`` list. Under
+        ``TunedFlags.CUTEDSL_COMPILE_BLOCKED`` it raises instead, naming it.
         """
         name = cls.unit_name(dtype, config, has_residual, use_pdl)
         path = cls.PREBUILT_DIR / f"{name}.so"
         if not path.is_file():
+            from vllm.ext.tuned_flags import TunedFlags
+
+            if TunedFlags.CUTEDSL_COMPILE_BLOCKED:
+                from vllm.ext.cutedsl_gate import CutedslCompileBlocked
+
+                raise CutedslCompileBlocked(
+                    f"tuned build: skinny GEMM unit {name} is not pre-built in this "
+                    "wheel and would be compiled at run time "
+                    "(TunedFlags.CUTEDSL_COMPILE_BLOCKED); add it to a "
+                    "tuned/cutedsl_units/ list and repackage"
+                )
             logger.info("Skinny GEMM unit %s is not pre-built; compiling it.", name)
             return None
         import cutlass.cute as cute

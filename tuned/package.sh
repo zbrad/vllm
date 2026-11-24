@@ -115,6 +115,7 @@ fi
 # /: not the checkout), and shipped, so a start loads them instead of compiling. cuobjdump cannot read these files, so
 # the export tool checks each holds SASS for the variant's arch and no PTX. gb10 only: the skinny GEMM has plans for
 # sm_121 only (cute_dsl/skinny_gemm_plans.py).
+CUTEDSL_PREBUILT=0
 if [[ "${GPU_TUNED_VARIANT}" == "gb10" ]]; then
     PREBUILT_DIR="${UNPACKED}/vllm/ext/model_executor/kernels/linear/skinny_gemm_prebuilt"
     UNIT_LISTS=("${REPO_ROOT}"/tuned/cutedsl_units/*.txt)
@@ -123,6 +124,7 @@ if [[ "${GPU_TUNED_VARIANT}" == "gb10" ]]; then
     (cd / && PYTHONPATH="${UNPACKED}" python -P "${REPO_ROOT}/tuned/export_cutedsl_kernels.py" \
         "${GPU_TUNED_CUDA_ARCH}" "${PREBUILT_DIR}" "${UNIT_LISTS[@]}") \
         || { echo "ERROR: exporting the pre-built skinny GEMM kernels failed." >&2; exit 1; }
+    CUTEDSL_PREBUILT=1
     echo "OK: $(find "${PREBUILT_DIR}" -name '*.so' | wc -l) pre-built skinny GEMM kernels shipped (sm_${GPU_TUNED_CUDA_ARCH} SASS, no PTX)"
 fi
 for so in "${CHECK_LIBS[@]}"; do
@@ -165,13 +167,20 @@ if [[ "${GPU_TUNED_VARIANT}" == "gb10" ]]; then
     grep -q '^    TORCH_COMPILE_OFF_BY_DEFAULT: bool = True$' "${FLAGS_PY}" \
         || { echo "ERROR: could not set TORCH_COMPILE_OFF_BY_DEFAULT in tuned_flags.py." >&2; exit 1; }
 fi
+# Block run-time CuTe DSL compiles only in a wheel that ships the pre-built units just checked, and only where repo.env
+# opts in (GPU_TUNED_CUTEDSL_COMPILE_BLOCKED): with the flag, a model whose units are not listed fails to start.
+if [[ "${CUTEDSL_PREBUILT}" -eq 1 && "${GPU_TUNED_CUTEDSL_COMPILE_BLOCKED:-false}" == "true" ]]; then
+    sed -i 's/^    CUTEDSL_COMPILE_BLOCKED: bool = False$/    CUTEDSL_COMPILE_BLOCKED: bool = True/' "${FLAGS_PY}"
+    grep -q '^    CUTEDSL_COMPILE_BLOCKED: bool = True$' "${FLAGS_PY}" \
+        || { echo "ERROR: could not set CUTEDSL_COMPILE_BLOCKED in tuned_flags.py." >&2; exit 1; }
+fi
 if [[ "${GPU_TUNED_VARIANT}" == "rtx40" ]]; then
     # Single-GPU consumer card: vLLM's single-rank NCCL groups cost about 3 GiB of 24 GiB with NCCL's default channels.
     sed -i 's/^    NCCL_SINGLE_RANK_FEW_CHANNELS: bool = False$/    NCCL_SINGLE_RANK_FEW_CHANNELS: bool = True/' "${FLAGS_PY}"
     grep -q '^    NCCL_SINGLE_RANK_FEW_CHANNELS: bool = True$' "${FLAGS_PY}" \
         || { echo "ERROR: could not set NCCL_SINGLE_RANK_FEW_CHANNELS in tuned_flags.py." >&2; exit 1; }
 fi
-echo "OK: tuned_flags.py written: $(grep -E '^    (FLASH_ATTN_FA2_NATIVE_ONLY|FLASHINFER_DISABLE_JIT|NCCL_SINGLE_RANK_FEW_CHANNELS|TORCH_COMPILE_OFF_BY_DEFAULT):' "${FLAGS_PY}" | sed 's/^ *//' | paste -sd' ' -)"
+echo "OK: tuned_flags.py written: $(grep -E '^    (CUTEDSL_COMPILE_BLOCKED|FLASH_ATTN_FA2_NATIVE_ONLY|FLASHINFER_DISABLE_JIT|NCCL_SINGLE_RANK_FEW_CHANNELS|TORCH_COMPILE_OFF_BY_DEFAULT):' "${FLAGS_PY}" | sed 's/^ *//' | paste -sd' ' -)"
 
 python3 -m wheel pack "${UNPACKED}" --dest-dir "${GPU_TUNED_DIST_DIR}"
 WHEEL="${GPU_TUNED_DIST_DIR}/${BUILT_NAME}"
