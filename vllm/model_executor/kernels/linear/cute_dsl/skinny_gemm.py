@@ -125,6 +125,19 @@ class ShapeDynamicSkinnyGemm:
 
         from ._skinny_gemm import CuteSkinnyGemm
 
+        # zbrad/vllm tuned-builds: a unit the wheel ships pre-built is loaded, not
+        # compiled. See SkinnyGemmPrebuiltExt.
+        from vllm.ext.model_executor.kernels.linear.skinny_gemm_prebuilt_ext import (
+            SkinnyGemmPrebuiltExt,
+        )
+
+        prebuilt = SkinnyGemmPrebuiltExt.load(
+            dtype, config, has_residual, self._use_pdl()
+        )
+        if prebuilt is not None:
+            self._compiled[(dtype, config, has_residual)] = prebuilt
+            return
+
         element_type = self._cutlass_dtype(dtype)
         n = cute.sym_int(divisibility=config.outputs_per_block)
         k = (
