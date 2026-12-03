@@ -1,0 +1,14 @@
+# nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16, default (triton) Mamba backend; gb10 (sm_121a), TP 1. gb10 acceptance model (tuned/gb10_acceptance_test.sh).
+# Recorded 2026-12-03 from the units its warmup compiled (token counts 1, 2 and 4).
+skinny_bfloat16_r1_b128_o1_u1_v2_k12544_res0_pdl1
+skinny_bfloat16_r1_b128_o1_u1_v2_k5120_res0_pdl1
+skinny_bfloat16_r1_b128_o1_u1_v2_k7680_res0_pdl1
+skinny_bfloat16_r1_b32_o1_u1_v2_k3136_res0_pdl1
+skinny_bfloat16_r2_b128_o1_u1_v2_k12544_res0_pdl1
+skinny_bfloat16_r2_b128_o1_u1_v2_k5120_res0_pdl1
+skinny_bfloat16_r2_b128_o1_u1_v2_k7680_res0_pdl1
+skinny_bfloat16_r2_b32_o1_u1_v2_k3136_res0_pdl1
+skinny_bfloat16_r4_b128_o1_u1_v2_k12544_res0_pdl1
+skinny_bfloat16_r4_b128_o1_u1_v2_k5120_res0_pdl1
+skinny_bfloat16_r4_b128_o1_u1_v2_k7680_res0_pdl1
+skinny_bfloat16_r4_b32_o1_u1_v2_k3136_res0_pdl1
