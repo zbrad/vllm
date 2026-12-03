@@ -160,6 +160,23 @@ class LLBf16Gemm:
         )
 
     def _compile_splitk(self, compile_key: CompileKey) -> None:
+        # zbrad/vllm tuned-builds: a unit the wheel ships pre-built is loaded, not
+        # compiled. See CutedslJitPrebuiltExt.
+        from vllm.ext.model_executor.warmup.cutedsl_jit_prebuilt_ext import (
+            CutedslJitPrebuiltExt,
+        )
+
+        prebuilt = CutedslJitPrebuiltExt.load(
+            self,
+            compile_key,
+            "_compile_splitk",
+            {"prefetch_pdl_weights": self._prefetch_pdl_weights},
+        )
+        if prebuilt is not None:
+            self._splitk_cache[
+                (compile_key.split_k, compile_key.num_stages, compile_key.output_dtype)
+            ] = prebuilt
+            return
         cute, _ = cute_context()
         from cutlass import BFloat16, Float32
 
@@ -201,6 +218,23 @@ class LLBf16Gemm:
         )
 
     def _compile_dotprod(self, compile_key: CompileKey) -> None:
+        # zbrad/vllm tuned-builds: a unit the wheel ships pre-built is loaded, not
+        # compiled. See CutedslJitPrebuiltExt.
+        from vllm.ext.model_executor.warmup.cutedsl_jit_prebuilt_ext import (
+            CutedslJitPrebuiltExt,
+        )
+
+        prebuilt = CutedslJitPrebuiltExt.load(
+            self,
+            compile_key,
+            "_compile_dotprod",
+            {"prefetch_pdl_weights": self._prefetch_pdl_weights},
+        )
+        if prebuilt is not None:
+            self._compiled_cache[
+                (compile_key.M, compile_key.K, compile_key.bs, compile_key.output_dtype)
+            ] = prebuilt
+            return
         cute, _ = cute_context()
         from ._ll_bf16_dotprod import LLBf16Dotprod
 
