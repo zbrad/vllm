@@ -60,6 +60,16 @@ class VllmCuTeDSLJitKernel(VllmJitKernel[CompileKeyT], Generic[CompileKeyT]):
     def compile(self, compile_key: CompileKeyT) -> None:
         if compile_key in self._compiled_cache:
             return
+        # zbrad/vllm tuned-builds: a unit the wheel ships pre-built is loaded, not
+        # compiled. See CutedslJitPrebuiltExt.
+        from vllm.ext.model_executor.warmup.cutedsl_jit_prebuilt_ext import (
+            CutedslJitPrebuiltExt,
+        )
+
+        prebuilt = CutedslJitPrebuiltExt.load(self, compile_key)
+        if prebuilt is not None:
+            self._compiled_cache[compile_key] = prebuilt
+            return
         self._compiled_cache[compile_key] = compile_cutedsl(
             self.kernel(compile_key),
             *self.warmup_inputs(compile_key),
