@@ -1,0 +1,4 @@
+# gb10 acceptance model (tuned/gb10_acceptance_test.sh), random weights, vision: recorded with images too.
+model yujiepan/qwen2-vl-tiny-random
+args --max-model-len 2048 --gpu-memory-utilization 0.30
+inputs image

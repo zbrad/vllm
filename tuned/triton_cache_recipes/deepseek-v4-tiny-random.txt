@@ -1,0 +1,4 @@
+# gb10 acceptance model (tuned/gb10_acceptance_test.sh), random weights. --max-model-len 512 as in the acceptance test:
+# its CuTe DSL units (tuned/cutedsl_units/) hold KV-cache layout values recorded at that length.
+model yujiepan/deepseek-v4-tiny-random
+args --kv-cache-dtype fp8_ds_mla --max-model-len 512 --gpu-memory-utilization 0.30

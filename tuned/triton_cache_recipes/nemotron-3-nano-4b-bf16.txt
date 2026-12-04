@@ -1,0 +1,4 @@
+# gb10 acceptance model (tuned/gb10_acceptance_test.sh), default (triton) Mamba backend, TP 1. The recorded Triton cache
+# supports these serve arguments only: --max-model-len and --max-num-seqs change the kernel set (measured 2026-12-04).
+model nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16
+args --max-model-len 8192 --gpu-memory-utilization 0.30

@@ -1,0 +1,4 @@
+# gb10 acceptance model (tuned/gb10_acceptance_test.sh), FlashInfer Mamba backend, TP 1. The recorded Triton cache
+# supports these serve arguments only.
+model nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4
+args --mamba-backend flashinfer --max-model-len 8192 --gpu-memory-utilization 0.40
