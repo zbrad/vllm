@@ -107,9 +107,14 @@ PY
 
     # Three real tests from this repo, against the installed package. Pytest runs in the empty directory with
     # the repo appended after site-packages; --import-mode=importlib keeps the repo root off sys.path[0].
+    # Kernel tests cover kernels no supported model uses (test_act_and_mul's swiglustep), so with
+    # TunedFlags.TRITON_CACHE_ONLY they run with stock Triton and a cache in WORK: the shipped cache is
+    # checked by triton_cache.sh verify, and these tests check the kernels.
+    mkdir -p "${WORK}/triton"
     run_one() {
         local node="$1" out rc passed
-        out="$(cd "${WORK}" && env -u PYTHONPATH "${PY}" -I -c '
+        out="$(cd "${WORK}" && env -u PYTHONPATH TRITON_CACHE_MANAGER=triton.runtime.cache:FileCacheManager \
+            TRITON_CACHE_DIR="${WORK}/triton" "${PY}" -I -c '
 import sys
 sys.path.append(sys.argv[1])
 import pytest
