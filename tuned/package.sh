@@ -139,14 +139,22 @@ TRITON_CACHE_SHIPPED=0
 TRITON_CACHE_STATE="not opted in"
 if [[ "${GPU_TUNED_TRITON_CACHE_ONLY:-false}" == "true" ]]; then
     TRITON_CACHE_SRC="${GPU_TUNED_BUILD_ROOT}/triton_cache/cache"
-    if [[ ! -d "${TRITON_CACHE_SRC}" ]]; then
+    manifest() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "${TRITON_CACHE_SRC}/manifest.json" "$1"; }
+    # A recording of another build (an earlier one left in place) counts as none: package for recording again.
+    if [[ -d "${TRITON_CACHE_SRC}" && -f "${TRITON_CACHE_SRC}/manifest.json" ]] \
+        && [[ "$(manifest built_wheel_sha256)" != "$(sha256sum "${BUILT}" | awk '{print $1}')" ]]; then
+        echo "NOTE: ${TRITON_CACHE_SRC} was recorded from another build than ${BUILT_NAME}; not shipped." >&2
+        TRITON_CACHE_SRC_STALE=1
+    else
+        TRITON_CACHE_SRC_STALE=0
+    fi
+    if [[ ! -d "${TRITON_CACHE_SRC}" || "${TRITON_CACHE_SRC_STALE}" -eq 1 ]]; then
         TRITON_CACHE_STATE="none"
-        echo "NOTE: no recorded Triton cache at ${TRITON_CACHE_SRC}: packaging for recording only (not releasable)." >&2
+        echo "NOTE: no Triton cache recorded from this build: packaging for recording only (not releasable)." >&2
         echo "      Next: CUDA_TAG=${CUDA_TAG} bash tuned/triton_cache.sh record ${GPU_TUNED_VARIANT}, then package again." >&2
     else
         python3 "${REPO_ROOT}/tuned/record_triton_cache.py" check "${TRITON_CACHE_SRC}" \
             || { echo "ERROR: the recorded Triton cache ${TRITON_CACHE_SRC} failed its check." >&2; exit 1; }
-        manifest() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "${TRITON_CACHE_SRC}/manifest.json" "$1"; }
         [[ "$(manifest built_wheel_sha256)" == "$(sha256sum "${BUILT}" | awk '{print $1}')" ]] \
             || { echo "ERROR: ${TRITON_CACHE_SRC} was recorded from another build than ${BUILT_NAME}; record it again." >&2; exit 1; }
         TRITON_PIN="$(sed -nE 's/^triton==([^ #]+).*/\1/p' "requirements/${GPU_TUNED_VARIANT}.txt")"
