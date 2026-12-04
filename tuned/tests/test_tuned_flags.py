@@ -57,8 +57,8 @@ def test_package_sh_blocks_cutedsl_only_after_shipping_prebuilt_units() -> None:
 def test_package_sh_gates_triton_only_after_shipping_a_checked_cache() -> None:
     script = PACKAGE_SH.read_text()
     check = script.index('record_triton_cache.py" check "${TRITON_CACHE_SRC}"')
-    sha = script.index("manifest built_wheel_sha256")
-    pin = script.index("manifest triton")
+    sha = script.index("manifest built_wheel_sha256", check)
+    pin = script.index("manifest triton", check)
     shipped = script.index("    TRITON_CACHE_SHIPPED=1\n")
     gate = script.index('if [[ "${TRITON_CACHE_SHIPPED}" -eq 1 ]]; then')
     assert check < sha < pin < shipped < gate < script.index("TRITON_CACHE_ONLY: bool = True")
