@@ -74,3 +74,8 @@ nvidia-cuda-nvcc==13.4.92
 nvidia-cuda-nvrtc==13.4.92
 nvidia-nvvm==13.4.92
 nvidia-cuda-crt==13.4.92
+# Nothing else pins triton either: humming-kernels requires it with no version, so a fresh install of the
+# 0.34.1.dev231 gb10 wheel resolved triton 3.9.0 (2026-12-04), while every gb10 build and test venv has run 3.8.0.
+# Pin the version that was built and tested against. Triton keys every cached kernel on its exact build
+# (TunedFlags.TRITON_CACHE_ONLY ships such a cache), so another version would miss every kernel.
+triton==3.8.0
