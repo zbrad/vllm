@@ -130,6 +130,36 @@ if [[ "${GPU_TUNED_VARIANT}" == "gb10" ]]; then
     CUTEDSL_PREBUILT=1
     echo "OK: $(find "${PREBUILT_DIRS[@]}" -name '*.so' 2>/dev/null | wc -l) pre-built CuTe DSL kernels shipped (sm_${GPU_TUNED_CUDA_ARCH} SASS, no PTX)"
 fi
+# Pre-built Triton kernels (TunedFlags.TRITON_CACHE_ONLY), where repo.env opts in (GPU_TUNED_TRITON_CACHE_ONLY): the cache
+# tuned/triton_cache.sh record made by serving each recipe of tuned/triton_cache_recipes/ with this build's first package,
+# shipped as vllm/tuned_triton_cache/. A package made without one is for recording only: package-info.txt says
+# triton_cache=none and release.sh refuses it. The recording must be of this exact build (the manifest names the
+# unstamped wheel's sha256) and of the pinned triton, which keys every kernel.
+TRITON_CACHE_SHIPPED=0
+TRITON_CACHE_STATE="not opted in"
+if [[ "${GPU_TUNED_TRITON_CACHE_ONLY:-false}" == "true" ]]; then
+    TRITON_CACHE_SRC="${GPU_TUNED_BUILD_ROOT}/triton_cache/cache"
+    if [[ ! -d "${TRITON_CACHE_SRC}" ]]; then
+        TRITON_CACHE_STATE="none"
+        echo "NOTE: no recorded Triton cache at ${TRITON_CACHE_SRC}: packaging for recording only (not releasable)." >&2
+        echo "      Next: CUDA_TAG=${CUDA_TAG} bash tuned/triton_cache.sh record ${GPU_TUNED_VARIANT}, then package again." >&2
+    else
+        python3 "${REPO_ROOT}/tuned/record_triton_cache.py" check "${TRITON_CACHE_SRC}" \
+            || { echo "ERROR: the recorded Triton cache ${TRITON_CACHE_SRC} failed its check." >&2; exit 1; }
+        manifest() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "${TRITON_CACHE_SRC}/manifest.json" "$1"; }
+        [[ "$(manifest built_wheel_sha256)" == "$(sha256sum "${BUILT}" | awk '{print $1}')" ]] \
+            || { echo "ERROR: ${TRITON_CACHE_SRC} was recorded from another build than ${BUILT_NAME}; record it again." >&2; exit 1; }
+        TRITON_PIN="$(sed -nE 's/^triton==([^ #]+).*/\1/p' "requirements/${GPU_TUNED_VARIANT}.txt")"
+        [[ -n "${TRITON_PIN}" && "$(manifest triton)" == "${TRITON_PIN}" ]] \
+            || { echo "ERROR: the Triton cache was recorded with triton $(manifest triton), not the pinned ${TRITON_PIN:-<no pin in requirements/${GPU_TUNED_VARIANT}.txt>}." >&2; exit 1; }
+        TRITON_CACHE_DEST="${UNPACKED}/vllm/tuned_triton_cache"
+        [[ ! -e "${TRITON_CACHE_DEST}" ]] || { echo "ERROR: vllm/tuned_triton_cache is already in ${BUILT_NAME}." >&2; exit 1; }
+        cp -r "${TRITON_CACHE_SRC}" "${TRITON_CACHE_DEST}"
+        TRITON_CACHE_SHIPPED=1
+        TRITON_CACHE_STATE="shipped"
+        echo "OK: Triton cache shipped: $(find "${TRITON_CACHE_DEST}" -name '*.cubin' | wc -l) kernels, $(du -sh "${TRITON_CACHE_DEST}" | awk '{print $1}'), triton ${TRITON_PIN}, recipes: $(python3 -c 'import json, sys; print(" ".join(r["recipe"] for r in json.load(open(sys.argv[1]))["recipes"]))' "${TRITON_CACHE_SRC}/manifest.json")"
+    fi
+fi
 for so in "${CHECK_LIBS[@]}"; do
     [[ -f "${so}" ]] || { echo "ERROR: ${so#"${UNPACK_DIR}"/} not found inside ${BUILT_NAME}." >&2; exit 1; }
     gpu_tuned_so_has_device_code "${so}" || { echo "ERROR: ${so#"${UNPACK_DIR}"/} has no device code: the stamp would not describe a GPU build." >&2; exit 1; }
@@ -177,13 +207,19 @@ if [[ "${CUTEDSL_PREBUILT}" -eq 1 && "${GPU_TUNED_CUTEDSL_COMPILE_BLOCKED:-false
     grep -q '^    CUTEDSL_COMPILE_BLOCKED: bool = True$' "${FLAGS_PY}" \
         || { echo "ERROR: could not set CUTEDSL_COMPILE_BLOCKED in tuned_flags.py." >&2; exit 1; }
 fi
+# Triton from the shipped cache only, gated: only in a package that ships the cache just checked.
+if [[ "${TRITON_CACHE_SHIPPED}" -eq 1 ]]; then
+    sed -i 's/^    TRITON_CACHE_ONLY: bool = False$/    TRITON_CACHE_ONLY: bool = True/' "${FLAGS_PY}"
+    grep -q '^    TRITON_CACHE_ONLY: bool = True$' "${FLAGS_PY}" \
+        || { echo "ERROR: could not set TRITON_CACHE_ONLY in tuned_flags.py." >&2; exit 1; }
+fi
 if [[ "${GPU_TUNED_VARIANT}" == "rtx40" ]]; then
     # Single-GPU consumer card: vLLM's single-rank NCCL groups cost about 3 GiB of 24 GiB with NCCL's default channels.
     sed -i 's/^    NCCL_SINGLE_RANK_FEW_CHANNELS: bool = False$/    NCCL_SINGLE_RANK_FEW_CHANNELS: bool = True/' "${FLAGS_PY}"
     grep -q '^    NCCL_SINGLE_RANK_FEW_CHANNELS: bool = True$' "${FLAGS_PY}" \
         || { echo "ERROR: could not set NCCL_SINGLE_RANK_FEW_CHANNELS in tuned_flags.py." >&2; exit 1; }
 fi
-echo "OK: tuned_flags.py written: $(grep -E '^    (CUTEDSL_COMPILE_BLOCKED|FLASH_ATTN_FA2_NATIVE_ONLY|FLASHINFER_DISABLE_JIT|NCCL_SINGLE_RANK_FEW_CHANNELS|TORCH_COMPILE_OFF_BY_DEFAULT):' "${FLAGS_PY}" | sed 's/^ *//' | paste -sd' ' -)"
+echo "OK: tuned_flags.py written: $(grep -E '^    (CUTEDSL_COMPILE_BLOCKED|FLASH_ATTN_FA2_NATIVE_ONLY|FLASHINFER_DISABLE_JIT|NCCL_SINGLE_RANK_FEW_CHANNELS|TORCH_COMPILE_OFF_BY_DEFAULT|TRITON_CACHE_ONLY):' "${FLAGS_PY}" | sed 's/^ *//' | paste -sd' ' -)"
 
 python3 -m wheel pack "${UNPACKED}" --dest-dir "${GPU_TUNED_DIST_DIR}"
 WHEEL="${GPU_TUNED_DIST_DIR}/${BUILT_NAME}"
@@ -244,6 +280,7 @@ tested_commit=${TESTED_COMMIT}
 cuda_tag=${CUDA_TAG}
 variant=${GPU_TUNED_VARIANT}
 sha256=${WHEEL_SHA}
+triton_cache=${TRITON_CACHE_STATE}
 INFO
 
 echo ""

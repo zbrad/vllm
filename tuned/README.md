@@ -19,6 +19,23 @@ CUDA_TAG=cu134 bash tuned/release.sh gb10      # every gate reported together; o
 CUDA_TAG=cu134 bash tuned/publish.sh gb10      # publish exactly what release.sh's gates saw (refuses if HEAD, notes or assets changed)
 ```
 
+A variant whose `tuned/repo.env` sets `GPU_TUNED_TRITON_CACHE_ONLY="true"` ships its Triton kernels pre-built
+(`TunedFlags.TRITON_CACHE_ONLY`, `vllm/ext/triton_gate.py`): any kernel the cache lacks fails, at startup or while
+serving. Its first `package.sh` makes a package for recording only (`triton_cache=none` in package-info.txt), and two
+steps join the order:
+
+```bash
+CUDA_TAG=cu134 bash tuned/package.sh gb10             # no recorded cache yet: a package to record with
+CUDA_TAG=cu134 bash tuned/triton_cache.sh record gb10 # serve each tuned/triton_cache_recipes/ model, record, merge
+CUDA_TAG=cu134 bash tuned/package.sh gb10             # ships tuned/build/cu134/triton_cache/cache, sets the flag
+CUDA_TAG=cu134 bash tuned/smoke_test.sh gb10
+CUDA_TAG=cu134 bash tuned/triton_cache.sh verify gb10 # serve every recipe gated, other requests; release.sh needs it
+```
+
+A recording supports each recipe's model with its serve arguments only (`--max-model-len` and `--max-num-seqs`
+change the kernel set), and the request features the matrix covers (`tuned/record_triton_cache.py`); speculative
+decoding, LoRA, watermarking, thinking budget and prompt embeddings are not recorded.
+
 `tuned/wheel.sh <variant>` is the wheel step that `build.sh` calls after it has installed the venv; it can be
 run on its own but refuses without that venv.
 
