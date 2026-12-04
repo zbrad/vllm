@@ -119,6 +119,7 @@ def test_env_override_sets_both_variables_only_by_default() -> None:
         '"TRITON_CACHE_MANAGER", "vllm.ext.triton_gate:TritonCacheOnlyManager"'
         in block
     )
+    assert 'os.environ.setdefault("TRITON_DISABLE_LINE_INFO", "1")' in block
 
 
 _KERNEL_SCRIPT = """

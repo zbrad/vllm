@@ -969,3 +969,6 @@ if _TunedFlags.TRITON_CACHE_ONLY:
     os.environ.setdefault(
         "TRITON_CACHE_MANAGER", "vllm.ext.triton_gate:TritonCacheOnlyManager"
     )
+    # The shipped kernels were recorded without line info (it embeds the recording's
+    # source paths), and the setting is part of every kernel's cache key.
+    os.environ.setdefault("TRITON_DISABLE_LINE_INFO", "1")
