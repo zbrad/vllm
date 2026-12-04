@@ -30,7 +30,10 @@ shipped cache keeps one copy per file name under ``_launchers/``, used when the
 keyed lookup misses. It is built from the C source of the Triton release the
 wheel pins.
 
-env_override also defaults ``TRITON_DISABLE_LINE_INFO=1``: line info embeds the
+env_override also defaults ``TRITON_PTXAS_PATH`` and ``TRITON_PTXAS_BLACKWELL_PATH`` to
+the ptxas bundled in the triton wheel: every key holds ``ptxas --version``, and
+importing flashinfer.triton would otherwise point Triton at the machine's toolkit
+ptxas. It also defaults ``TRITON_DISABLE_LINE_INFO=1``: line info embeds the
 recording's source paths in every cubin, and the variable is part of each
 kernel's cache key, so recording and serving must agree (an explicit
 ``TRITON_DISABLE_LINE_INFO=0`` makes every kernel miss).
