@@ -120,6 +120,8 @@ def test_env_override_sets_both_variables_only_by_default() -> None:
         in block
     )
     assert 'os.environ.setdefault("TRITON_DISABLE_LINE_INFO", "1")' in block
+    assert '"TRITON_PTXAS_BLACKWELL_PATH", os.path.join(_triton_bin, "ptxas-blackwell")' in block
+    assert 'os.environ.setdefault("TRITON_PTXAS_PATH", os.path.join(_triton_bin, "ptxas"))' in block
 
 
 _KERNEL_SCRIPT = """

@@ -46,9 +46,14 @@ class recorded_recipe:
         subprocess.run(["gcc", "-shared", "-fPIC", "-o", str(ldir / LAUNCHER), str(src)], check=True)
         python = venv / "bin" / "python"
         if not python.exists():
-            # Stands in for the venv's python: merge only asks it for the triton version.
+            # Stands in for the venv's python: merge asks it for the triton version and triton's bin directory.
             python.parent.mkdir(parents=True)
-            python.write_text("#!/bin/sh\necho 3.8.0\n")
+            bin_dir = venv / "triton-bin"
+            bin_dir.mkdir()
+            ptxas = bin_dir / "ptxas-blackwell"
+            ptxas.write_text("#!/bin/sh\necho 'Build cuda_13.3.r13.3/compiler.0_0'\n")
+            ptxas.chmod(0o755)
+            python.write_text(f'#!/bin/sh\ncase "$*" in *find_spec*) echo "{bin_dir}";; *) echo 3.8.0;; esac\n')
             python.chmod(0o755)
         (out / f"{name}.json").write_text(json.dumps({"recipe": name, "ok": 1, "failed": {}}))
 
@@ -83,6 +88,7 @@ def test_merge_strips_recording_paths_and_passes_check(tmp_path: Path, tool: obj
     manifest = json.loads((cache / "manifest.json").read_text())
     assert manifest["built_wheel"] == built.name
     assert manifest["triton"] == "3.8.0"
+    assert manifest["ptxas_blackwell"] == ["Build cuda_13.3.r13.3/compiler.0_0"]
     assert [r["recipe"] for r in manifest["recipes"]] == ["a", "b"]
     assert not tool.find_paths(cache, [str(tmp_path)])
 

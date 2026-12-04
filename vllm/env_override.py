@@ -972,3 +972,17 @@ if _TunedFlags.TRITON_CACHE_ONLY:
     # The shipped kernels were recorded without line info (it embeds the recording's
     # source paths), and the setting is part of every kernel's cache key.
     os.environ.setdefault("TRITON_DISABLE_LINE_INFO", "1")
+    # Every kernel's cache key holds `ptxas --version`. Triton uses the ptxas bundled
+    # in its wheel unless TRITON_PTXAS_*PATH is set, but importing flashinfer.triton
+    # sets TRITON_PTXAS_BLACKWELL_PATH to whatever CUDA 13+ ptxas is on PATH, so the
+    # keys would follow the machine's toolkit. Name the bundled ptxas (pinned with
+    # triton, as the cache was recorded) so flashinfer leaves it alone.
+    _triton_spec = importlib.util.find_spec("triton")
+    if _triton_spec is not None and _triton_spec.submodule_search_locations:
+        _triton_bin = os.path.join(
+            list(_triton_spec.submodule_search_locations)[0], "backends", "nvidia", "bin"
+        )
+        os.environ.setdefault("TRITON_PTXAS_PATH", os.path.join(_triton_bin, "ptxas"))
+        os.environ.setdefault(
+            "TRITON_PTXAS_BLACKWELL_PATH", os.path.join(_triton_bin, "ptxas-blackwell")
+        )

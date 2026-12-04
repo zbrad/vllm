@@ -6,7 +6,7 @@ each model of tuned/triton_cache_recipes/ with the packaged wheel and sending it
 
   record PYTHON OUT_DIR RECIPE...   serve each recipe with stock Triton (TRITON_CACHE_MANAGER and TRITON_CACHE_DIR set
                                     explicitly, so the wheel's defaults stay out of the way; TRITON_DISABLE_LINE_INFO=1
-                                    as the gated wheel defaults it) into OUT_DIR/recipes/<name>/,
+                                    and TRITON_PTXAS_*PATH = triton's bundled ptxas, as the gated wheel defaults them) into OUT_DIR/recipes/<name>/,
                                     sending the RECORD matrix. Stops at the first recipe that fails.
   merge OUT_DIR BUILT_WHEEL PYTHON  merge OUT_DIR/recipes/* into OUT_DIR/cache/: keep only each kernel's cubin and
                                     metadata (the .source IR holds the recording's paths), list group children by file
@@ -18,9 +18,9 @@ each model of tuned/triton_cache_recipes/ with the packaged wheel and sending it
   verify PYTHON LOG RECIPE...       serve each recipe with the wheel's own defaults (no TRITON_* in the environment, so
                                     an installed TRITON_CACHE_ONLY wheel uses its shipped cache, gated) and send the
                                     VERIFY matrix: other seeds and values than RECORD. Any blocked build, failed
-                                    request (other than the expected rejections) or dead engine fails.
+                                    request or dead engine fails.
 
-The RECORD matrix (measured 2026-12-04 on Nemotron-3-Nano-4B, ~/.claude/design notes): prompt lengths around 1, 16 and
+The RECORD matrix (measured 2026-12-04 on Nemotron-3-Nano-4B): prompt lengths around 1, 16 and
 powers of two (Triton specializes ints by ==1, %16, other) at batch 1/3/16/17, every subset of the core sampling
 features (the others alone and paired with each) at batch 1/16/17, logprobs 0..20 (TOPK_BLOCK_SIZE = next_pow2(logprobs) is a constexpr), structured output, and
 images for recipes that take them. Serve arguments change the kernel set (--max-model-len, --max-num-seqs), so a
@@ -375,7 +375,7 @@ class triton_cache_tool:
             cache.mkdir(parents=True)
             env = self.base_env()
             env.update(TRITON_CACHE_MANAGER="triton.runtime.cache:FileCacheManager", TRITON_CACHE_DIR=str(cache),
-                       TRITON_STORE_BINARY_ONLY="1", TRITON_DISABLE_LINE_INFO="1")
+                       TRITON_STORE_BINARY_ONLY="1", TRITON_DISABLE_LINE_INFO="1", **self.bundled_ptxas(python))
             server = served_model(r.serve_command(python, served_model.free_port()), env, out / f"{r.name}.log")
             start = time.time()
             try:
@@ -446,6 +446,9 @@ class triton_cache_tool:
             "built_wheel": built_wheel.name,
             "built_wheel_sha256": hashlib.sha256(built_wheel.read_bytes()).hexdigest(),
             "triton": triton_version,
+            "ptxas_blackwell": subprocess.run(
+                [self.bundled_ptxas(python)["TRITON_PTXAS_BLACKWELL_PATH"], "--version"], capture_output=True,
+                text=True, check=False).stdout.strip().splitlines()[-1:],
             "recipes": [json.loads((out / f"{d.name}.json").read_text()) for d in recipe_dirs],
             "autotune_conflicts_first_kept": conflicts,
         }
@@ -459,6 +462,17 @@ class triton_cache_tool:
         logger.info("merged %d recipes into %s: %d cubins, %d launcher(s), %d autotune conflicts (first kept)",
                     len(recipe_dirs), dest, sum(1 for _ in dest.rglob("*.cubin")), len(launchers), conflicts)
         return self.check(dest)
+
+    @staticmethod
+    def bundled_ptxas(python: Path) -> dict[str, str]:
+        """TRITON_PTXAS_*PATH naming the ptxas in python's triton wheel, as the gated wheel defaults them (every
+        kernel key holds `ptxas --version`; flashinfer.triton would otherwise pick the ptxas on PATH)."""
+        probe = ("import importlib.util, os; s = importlib.util.find_spec('triton'); "
+                 "print(os.path.join(list(s.submodule_search_locations)[0], 'backends', 'nvidia', 'bin'))")
+        bin_dir = subprocess.run([str(python), "-I", "-c", probe], capture_output=True, text=True, check=True,
+                                 cwd="/").stdout.strip()
+        return {"TRITON_PTXAS_PATH": os.path.join(bin_dir, "ptxas"),
+                "TRITON_PTXAS_BLACKWELL_PATH": os.path.join(bin_dir, "ptxas-blackwell")}
 
     @staticmethod
     def venv_root(python: Path) -> str:
