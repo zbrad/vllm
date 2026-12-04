@@ -9,6 +9,7 @@ Run from the repo root:
 """
 
 import re
+import subprocess
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -74,3 +75,16 @@ def test_release_sh_reads_the_triton_verify_log_triton_cache_sh_writes() -> None
     assert 'echo "wheel:   $(info wheel) sha256 $(info sha256)"' in verify
     assert '"^wheel:   ${WHEEL_NAME} sha256 $(info sha256)\\$"' in release
     assert '[[ "$(info triton_cache)" == "shipped" ]]' in release
+
+
+def test_triton_cache_sh_arguments_reach_env_sh_unchanged(tmp_path: Path) -> None:
+    """The variant triton_cache.sh passes on is exactly its second argument (a ${2:?...} message holding "}"
+    once appended text to it), and too few arguments print the usage."""
+    script = (REPO_ROOT / "tuned" / "triton_cache.sh").read_text()
+    head = script[: script.index("source ")]
+    probe = tmp_path / "probe.sh"
+    probe.write_text(head + 'printf "%s|%s|%s\\n" "${MODE}" "${GPU_TUNED_ARG_VARIANT}" "$*"\n')
+    out = subprocess.run(["bash", str(probe), "record", "gb10", "r1", "r2"], capture_output=True, text=True)
+    assert out.returncode == 0 and out.stdout == "record|gb10|r1 r2\n"
+    out = subprocess.run(["bash", str(probe), "record"], capture_output=True, text=True)
+    assert out.returncode == 2 and "usage:" in out.stderr

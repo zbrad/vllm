@@ -19,8 +19,11 @@
 # watchdog while loading.
 set -euo pipefail
 
-MODE="${1:?usage: tuned/triton_cache.sh {record|verify} <variant> [recipe...]}"
-GPU_TUNED_ARG_VARIANT="${2:?usage: tuned/triton_cache.sh {record|verify} <variant> [recipe...]}"
+USAGE="usage: tuned/triton_cache.sh {record|verify} <variant> [recipe...]"
+# Not ${1:?...}: the braces in USAGE would end that expansion early.
+[[ $# -ge 2 ]] || { echo "${USAGE}" >&2; exit 2; }
+MODE="$1"
+GPU_TUNED_ARG_VARIANT="$2"
 shift 2
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${REPO_ROOT}"
@@ -101,7 +104,7 @@ print("\n".join(r["recipe"] for r in json.loads(manifest.read_text())["recipes"]
     exit "${rc}"
     ;;
 *)
-    echo "usage: tuned/triton_cache.sh {record|verify} <variant> [recipe...]" >&2
+    echo "${USAGE}" >&2
     exit 2
     ;;
 esac
