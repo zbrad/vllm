@@ -26,7 +26,7 @@ OMITTED = {"torchaudio", "torchvision", "torchcodec", "pynvvideocodec", "instant
 CUDA_COMPONENTS = {"nvidia-cuda-runtime", "nvidia-cuda-nvcc", "nvidia-cuda-nvrtc", "nvidia-nvvm", "nvidia-cuda-crt"}
 # Only in the variant's file on purpose.
 EXTRA = {
-    "gb10": {"flashinfer-jit-cache", "flashinfer-jit-cache-sm121a"} | CUDA_COMPONENTS,
+    "gb10": {"flashinfer-jit-cache", "flashinfer-jit-cache-sm121a", "triton"} | CUDA_COMPONENTS,
     "rtx40": set(CUDA_COMPONENTS),
 }
 VARIANTS = sorted(EXTRA)
