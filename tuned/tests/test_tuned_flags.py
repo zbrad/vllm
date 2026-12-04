@@ -20,6 +20,7 @@ FLAG_NAMES = (
     "FLASHINFER_DISABLE_JIT",
     "NCCL_SINGLE_RANK_FEW_CHANNELS",
     "TORCH_COMPILE_OFF_BY_DEFAULT",
+    "TRITON_CACHE_ONLY",
 )
 
 
@@ -51,3 +52,25 @@ def test_package_sh_blocks_cutedsl_only_after_shipping_prebuilt_units() -> None:
     export = script.index("tuned/export_cutedsl_kernels.py")
     gate = script.index('if [[ "${CUTEDSL_PREBUILT}" -eq 1 && "${GPU_TUNED_CUTEDSL_COMPILE_BLOCKED:-false}" == "true" ]]')
     assert export < shipped < gate < script.index("CUTEDSL_COMPILE_BLOCKED: bool = True")
+
+
+def test_package_sh_gates_triton_only_after_shipping_a_checked_cache() -> None:
+    script = PACKAGE_SH.read_text()
+    check = script.index('record_triton_cache.py" check "${TRITON_CACHE_SRC}"')
+    sha = script.index("manifest built_wheel_sha256")
+    pin = script.index("manifest triton")
+    shipped = script.index("    TRITON_CACHE_SHIPPED=1\n")
+    gate = script.index('if [[ "${TRITON_CACHE_SHIPPED}" -eq 1 ]]; then')
+    assert check < sha < pin < shipped < gate < script.index("TRITON_CACHE_ONLY: bool = True")
+    assert "triton_cache=${TRITON_CACHE_STATE}" in script
+
+
+def test_release_sh_reads_the_triton_verify_log_triton_cache_sh_writes() -> None:
+    release = (REPO_ROOT / "tuned" / "release.sh").read_text()
+    verify = (REPO_ROOT / "tuned" / "triton_cache.sh").read_text()
+    marker = "=== Triton cache verify summary: passed ==="
+    assert f'echo "{marker}"' in verify
+    assert f"'^{marker}$'" in release
+    assert 'echo "wheel:   $(info wheel) sha256 $(info sha256)"' in verify
+    assert '"^wheel:   ${WHEEL_NAME} sha256 $(info sha256)\\$"' in release
+    assert '[[ "$(info triton_cache)" == "shipped" ]]' in release
