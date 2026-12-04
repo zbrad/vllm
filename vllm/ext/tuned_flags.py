@@ -48,3 +48,11 @@ class TunedFlags:
     # tuned/cutedsl_units/ and whose variant opts in (repo.env): a model with a
     # unit not listed there, or any other CuTe DSL kernel, then fails to start.
     CUTEDSL_COMPILE_BLOCKED: bool = False
+
+    # Triton runs kernels only from the cache shipped in the wheel
+    # (vllm/tuned_triton_cache/, recorded by running each supported model): any
+    # Triton build, at startup or while serving, is a hard error naming the
+    # artifact (vllm/ext/triton_gate.py). Applied with setdefault in
+    # vllm/env_override.py, so an explicit TRITON_CACHE_DIR or
+    # TRITON_CACHE_MANAGER still wins; setting both is how a cache is recorded.
+    TRITON_CACHE_ONLY: bool = False
