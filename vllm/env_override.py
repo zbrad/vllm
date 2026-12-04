@@ -958,3 +958,14 @@ if _TunedFlags.FLASHINFER_DISABLE_JIT:
     # No run-time downloads either: a kernel artifact missing from the install fails
     # by name (flashinfer/jit/cubin_loader.py) instead of being fetched from NVIDIA.
     os.environ.setdefault("FLASHINFER_NO_DOWNLOAD", "1")
+
+if _TunedFlags.TRITON_CACHE_ONLY:
+    # Triton imports the manager itself when it first needs one, so importing vllm
+    # does not import triton here.
+    os.environ.setdefault(
+        "TRITON_CACHE_DIR",
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "tuned_triton_cache"),
+    )
+    os.environ.setdefault(
+        "TRITON_CACHE_MANAGER", "vllm.ext.triton_gate:TritonCacheOnlyManager"
+    )
