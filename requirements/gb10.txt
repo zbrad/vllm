@@ -50,7 +50,7 @@ apache-tvm-ffi==0.1.11
 tilelang==0.1.12
 # >=1.31.0 keeps execution plans alive for the CUDA graphs recorded from them
 # (NVIDIA/cudnn-frontend#1195); older versions can replay an unloaded kernel.
-nvidia-cudnn-frontend>=1.31.0
+nvidia-cudnn-frontend>=1.33.0
 # Required for LLM_NVTX_SCOPES_FOR_PROFILING=1
 nvtx==0.2.15
 # Required for faster safetensors model loading
@@ -64,7 +64,7 @@ quack-kernels==0.6.5  # Required by MSA
 tokenspeed-mla==2.0.3; platform_system == "Linux"
 
 # Humming kernels for quantization gemm
-humming-kernels[cu13]==0.1.19
+humming-kernels[cu13]==0.1.20
 # humming-kernels[cu13] requires nvidia-cuda-runtime and nvidia-cuda-nvcc with no version, so a fresh resolve takes
 # the newest (13.5.37 since November 2026) and the process then maps two different libcudart.so.13, the pip copy and
 # the CUDA 13.4 toolkit's; the rtx40 smoke test refused exactly that. Pin the pip CUDA components to the toolkit this
