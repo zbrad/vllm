@@ -27,6 +27,7 @@ from vllm.model_executor.layers.vocab_parallel_embedding import (
     ParallelLMHead,
     VocabParallelEmbedding,
 )
+from vllm.model_executor.model_loader.reload import weight_update_active
 from vllm.model_executor.model_loader.weight_utils import default_weight_loader
 from vllm.model_executor.models.qwen3_dspark import (
     DSparkConfidenceHead,
@@ -36,6 +37,7 @@ from vllm.model_executor.models.utils import maybe_prefix
 
 from .model import (
     DeepseekV4DecoderLayer,
+    DeepseekV4ForCausalLM,
     make_deepseek_v4_expert_params_mapping,
 )
 
@@ -137,7 +139,7 @@ class DSparkDeepseekV4Model(nn.Module):
         """Insert the sliding-window context KV for every draft layer.
 
         Each layer derives its context KV from the SAME projected target hidden
-        ``main_x``, via that layer's own wkv + kv_norm + RoPE + quant, then
+        `main_x`, via that layer's own wkv + kv_norm + RoPE + quant, then
         writes it at the layer's context slots.
         """
         for i, layer in enumerate(self.layers):
@@ -233,6 +235,8 @@ class DSparkDeepseekV4ForCausalLM(nn.Module):
     has_own_lm_head = False
     draft_id_to_target_id = None
 
+    packed_modules_mapping = DeepseekV4ForCausalLM.packed_modules_mapping
+
     def __init__(self, *, vllm_config: VllmConfig, prefix: str = "") -> None:
         super().__init__()
         assert vllm_config.speculative_config is not None
@@ -304,7 +308,7 @@ class DSparkDeepseekV4ForCausalLM(nn.Module):
     # --- Weight loading ---
 
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:
-        """Load ``mtp.{0,1,2}.*`` draft weights from the target checkpoint."""
+        """Load `mtp.{0,1,2}.*` draft weights from the target checkpoint."""
         first_layer = self.model.layers[0]
         use_mega_moe = first_layer.ffn.use_mega_moe
         if use_mega_moe:
@@ -408,7 +412,12 @@ class DSparkDeepseekV4ForCausalLM(nn.Module):
                 weight_loader(param, loaded_weight)
                 loaded_params.add(name)
 
-        if self.model.confidence_head is not None and not loaded_confidence_head:
+        # During a weight update one call may hold only part of the checkpoint.
+        if (
+            self.model.confidence_head is not None
+            and not loaded_confidence_head
+            and not weight_update_active()
+        ):
             self.model.confidence_head = None
         logger.info_once("DSpark XPU draft model loaded: %d params", len(loaded_params))
         return loaded_params
@@ -418,7 +427,7 @@ class DSparkDeepseekV4ForCausalLM(nn.Module):
             layer.ffn.finalize_mega_moe_weights()
 
     def _remap_dspark_name(self, name: str) -> str | None:
-        """Map checkpoint ``mtp.{i}.*`` name to this model's parameter path."""
+        """Map checkpoint `mtp.{i}.*` name to this model's parameter path."""
         m = re.match(r"mtp\.(\d+)\.(.*)", name)
         if m is None:
             return None
