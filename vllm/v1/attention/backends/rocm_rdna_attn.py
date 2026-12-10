@@ -31,7 +31,7 @@ from vllm.v1.attention.backends.triton_attn import (
     TritonAttentionMetadataBuilder,
 )
 from vllm.v1.attention.backends.utils import split_decodes_and_prefills
-from vllm.v1.attention.ops.rocm_rdna_hip import (
+from vllm.v1.attention.ops.hip.rocm_rdna import (
     MAX_M,
     PREFILL_MIN_M,
     SUPPORTED_HEAD_SIZES,
