@@ -18,7 +18,7 @@ from vllm.model_executor.kernels.linear import (
     Rdna3W4A8MxFp4LinearKernel,
     init_mxfp4_linear_kernel,
 )
-from vllm.model_executor.kernels.linear.mxfp4.rdna3_hip import (
+from vllm.model_executor.kernels.linear.mxfp4.hip.rdna3 import (
     MAX_W4A8_BATCH_SIZE,
 )
 from vllm.model_executor.layers.quantization.utils.quant_utils import (
@@ -274,7 +274,7 @@ def test_can_implement_rejects_non_int8_activation(key):
 @pytest.mark.cpu_test
 def test_is_supported_requires_rocm_gfx11():
     with patch(
-        "vllm.model_executor.kernels.linear.mxfp4.rdna3_hip.current_platform.is_rocm",
+        "vllm.model_executor.kernels.linear.mxfp4.hip.rdna3.current_platform.is_rocm",
         return_value=False,
     ):
         is_supported, reason = Rdna3W4A8MxFp4LinearKernel.is_supported()

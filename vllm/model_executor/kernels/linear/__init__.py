@@ -177,7 +177,7 @@ from vllm.model_executor.kernels.linear.mxfp4.marlin import (
 from vllm.model_executor.kernels.linear.mxfp4.pytorch import (
     TorchMxFp4LinearKernel,
 )
-from vllm.model_executor.kernels.linear.mxfp4.rdna3_hip import (
+from vllm.model_executor.kernels.linear.mxfp4.hip.rdna3 import (
     Rdna3W4A8MxFp4LinearKernel,
 )
 from vllm.model_executor.kernels.linear.mxfp4.xpu import (
