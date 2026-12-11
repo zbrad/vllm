@@ -13,8 +13,10 @@
 #   merges them into tuned/build/<cuda-tag>/triton_cache/cache/, which the next package.sh ships. Starts from an empty
 #   triton_cache/ (an earlier recording is moved aside to triton_cache.<UTC time>).
 # verify: installs the packaged wheel (triton_cache=shipped) the same way and serves every recipe it shipped with the
-#   wheel's own defaults, gated, sending other requests than the recording. Writes
-#   tuned/releases/TRITON_VERIFY_RESULTS_<variant>.log; release.sh requires a passing one for this wheel.
+#   wheel's own defaults, gated, sending other requests than the recording. Then it runs
+#   tuned/gb10_acceptance_test.sh against the same installed wheel, also gated: full_test.sh runs it on the unstamped
+#   wheel, where the gate is off, which is how 0.34.1.dev241 shipped without its acceptance settings recorded. Writes
+#   tuned/releases/TRITON_VERIFY_RESULTS_<variant>.log; release.sh requires both parts passing for this wheel.
 # Each server is stopped if MemAvailable drops below 16 GB. Recipes that load a ~70 GB model can trip a node's health
 # watchdog while loading.
 set -euo pipefail
@@ -88,20 +90,38 @@ print("\n".join(r["recipe"] for r in json.loads(manifest.read_text())["recipes"]
     RESULTS="${VERIFY_DIR}/results.txt"
     rc=0
     "${TOOL[@]}" verify "${PY}" "${RESULTS}" "${RECIPES[@]}" || rc=$?
+    # The acceptance test against the packaged wheel with its own defaults (cache gate on). No TRITON_* variable may
+    # reach it: each would override a default the wheel sets at import, as the recipe servers' environment is stripped.
+    ACCEPT_LOG="${VERIFY_DIR}/acceptance.log"
+    accept_rc=0
+    mapfile -t triton_vars < <(compgen -e | grep '^TRITON_' || true)
+    env "${triton_vars[@]/#/--unset=}" TUNED_PYTHON="${PY}" bash "${REPO_ROOT}/tuned/gb10_acceptance_test.sh" \
+        > "${ACCEPT_LOG}" 2>&1 || accept_rc=$?
+    if grep -q 'TritonBuildBlocked' "${ACCEPT_LOG}"; then accept_rc=1; fi
     {
         echo "vllm tuned Triton cache verify -- variant=${GPU_TUNED_VARIANT} (${CUDA_TAG})"
         echo "wheel:   $(info wheel) sha256 $(info sha256)"
         echo "packaged commit: $(info commit)"
         echo "finished: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
         cat "${RESULTS}"
-        if [[ ${rc} -eq 0 ]]; then
+        echo ""
+        echo "acceptance (tuned/gb10_acceptance_test.sh, packaged wheel, cache gate on):"
+        grep -E '^(PASS|FAIL|SKIP) ' "${ACCEPT_LOG}" || echo "(no results: see ${ACCEPT_LOG})"
+        echo "Triton builds blocked: $(grep -c 'TritonBuildBlocked' "${ACCEPT_LOG}")"
+        if [[ ${accept_rc} -eq 0 ]]; then
+            echo "=== Acceptance with the shipped cache: passed ==="
+        else
+            echo "=== Acceptance with the shipped cache: FAILED ==="
+        fi
+        if [[ ${rc} -eq 0 && ${accept_rc} -eq 0 ]]; then
             echo "=== Triton cache verify summary: passed ==="
         else
             echo "=== Triton cache verify summary: FAILED ==="
         fi
     } | tee "${LOG}"
-    echo "Server logs: ${VERIFY_DIR}/results.<recipe>.server.log"
-    exit "${rc}"
+    echo "Server logs: ${VERIFY_DIR}/results.<recipe>.server.log; acceptance log: ${ACCEPT_LOG}"
+    [[ ${rc} -eq 0 ]] || exit "${rc}"
+    exit "${accept_rc}"
     ;;
 *)
     echo "${USAGE}" >&2
