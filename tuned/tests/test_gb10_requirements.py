@@ -85,3 +85,25 @@ def test_both_variants_pin_the_same_cuda_component_versions() -> None:
     rtx40 = Gb10Requirements.read_pins(REPO_ROOT / "requirements" / "rtx40.txt")
     differ = sorted(name for name in CUDA_COMPONENTS if gb10.get(name) != rtx40.get(name) or not gb10.get(name))
     assert not differ, f"the CUDA component pins differ between gb10.txt and rtx40.txt (or are missing): {differ}"
+
+
+# tuned/requirements-test.txt takes upstream's test pins (requirements/test/cuda.txt), except these, each with its
+# reason in that file. Its huggingface-hub 1.31.0 was left behind once, and full_test then reinstalled it over the
+# 2.7.0 that build.sh installed, so the gate tested a huggingface-hub the wheel's own metadata (>=2.6.0) refuses.
+TEST_PIN_EXCEPTIONS = {"numpy"}
+UPSTREAM_TEST_PIN = re.compile(r"^([A-Za-z0-9_.-]+)==([^\s\;]+)")
+
+
+def test_tuned_test_pins_match_upstream_test_pins() -> None:
+    upstream = {}
+    for line in (REPO_ROOT / "requirements" / "test" / "cuda.txt").read_text().splitlines():
+        match = UPSTREAM_TEST_PIN.match(line)
+        if match:
+            upstream[match.group(1).lower().replace("_", "-")] = match.group(2)
+    tuned = Gb10Requirements.read_pins(REPO_ROOT / "tuned" / "requirements-test.txt")
+    drifted = sorted(
+        f"{name}: upstream =={upstream.get(name)} vs tuned {spec}"
+        for name, spec in tuned.items()
+        if name not in TEST_PIN_EXCEPTIONS and spec != f"=={upstream.get(name)}"
+    )
+    assert not drifted, "tuned/requirements-test.txt drifted from requirements/test/cuda.txt:\n  " + "\n  ".join(drifted)
