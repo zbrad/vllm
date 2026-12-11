@@ -1,0 +1,6 @@
+# The gb10 acceptance test's own settings for this model (tuned/gb10_acceptance_test.sh: max_model_len=512, a 0.30
+# share, FlashInfer Mamba backend, TP 1). The 8192 recipe beside this one does not cover them: with the cache gate
+# on, the acceptance run of 0.34.1.dev241 and 0.35.0rc1.dev988 stopped on Triton kernels only this length builds
+# (postprocess_mamba_fused_kernel, get_aligned_state_indices_multi_group_kernel).
+model nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4
+args --mamba-backend flashinfer --max-model-len 512 --gpu-memory-utilization 0.30
