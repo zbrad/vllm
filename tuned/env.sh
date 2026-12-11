@@ -5,7 +5,7 @@
 #   CUDA_TAG=cu134 bash tuned/build.sh gb10     (or CUDA_VER=13.4)
 #
 # Device facts come from tuned/common-data/devices/<variant>.conf and the CUDA toolkit from
-# tuned/common-data/toolkits/<id>.env (both vendored from zbrad/tuned-common by sync-common.sh),
+# tuned/common-data/toolkits/<id>.env (both vendored from zbrad/tuned-common by its tools/vendor.py),
 # never from /usr/local/cuda or from what happens to be installed. There is no default: CUDA_TAG or
 # CUDA_VER must name one. Repo-specific settings live in tuned/repo.env, loaded after the shared
 # definitions; it may not change any shared key, and it may restrict the toolkits this repo builds
@@ -39,7 +39,7 @@ source "${GPU_TUNED_DATA_DIR}/devices/${GPU_TUNED_ARG_VARIANT}.conf" || return 1
 export GPU_TUNED_VARIANT GPU_TUNED_PLATFORM GPU_TUNED_CUDA_ARCH GPU_TUNED_HW_LABEL
 
 # shellcheck source=common.sh
-# Vendored from https://github.com/zbrad/tuned-common (see sync-common.sh).
+# Vendored from https://github.com/zbrad/tuned-common (see tuned/vendor.json).
 source "${GPU_TUNED_SELF_DIR}/common.sh" || return 1 2>/dev/null || exit 1
 
 # Fail loudly if this script runs on the wrong host, rather than producing a wrong-architecture wheel.
