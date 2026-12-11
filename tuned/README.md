@@ -3,7 +3,7 @@
 Single-arch (one GPU variant, one CUDA toolkit) vLLM wheels, published as GitHub releases of this fork.
 The design this follows is `docs/ARCHITECTURE.md` in zbrad/tuned-common (requirement IDs below, e.g. B3,
 refer to it). Shared logic is vendored as `tuned/common.sh`; hardware and toolkit facts as
-`tuned/common-data/`; keep both current with `tuned/sync-common.sh check|sync`. Repo-specific settings
+`tuned/common-data/`; keep both current with tuned-common's `tools/vendor.py check|sync` (record: `tuned/vendor.json`). Repo-specific settings
 are in `tuned/repo.env`. Variants: `gb10` (DGX Spark), `rtx40` and `rtx50`. Only `gb10` is built and
 tested so far; `rtx40` and `rtx50` are untested here.
 
