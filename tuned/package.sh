@@ -1,7 +1,7 @@
 #!/bin/bash
 # tuned/package.sh <variant> — package the wheel tuned/build.sh made and tuned/full_test.sh tested: stamp a
 # STAGED copy of it with the JSON build info (docs/ARCHITECTURE.md H7), repack, write the sha256 sidecar,
-# package-info.txt and, if no notes are tracked yet, a DRAFT release-notes file. It never builds, tests,
+# package-info.txt and, unless reviewed notes exist, a DRAFT release-notes file. It never builds, tests,
 # tags or publishes (B3). Stage order:
 #   build.sh -> full_test.sh -> package.sh -> smoke_test.sh -> (review and commit the notes) -> release.sh -> publish.sh
 #
@@ -10,8 +10,8 @@
 # Input:  tuned/build/<cuda-tag>/wheel/vllm-*.whl (unstamped; never modified here, H3), release-label and
 #         build-commit from build.sh, and the passing test log from full_test.sh.
 # Output: tuned/build/<cuda-tag>/dist/{vllm-*.whl, vllm-*.whl.sha256, package-info.txt} and
-#         tuned/releases/RELEASE_NOTES_<version>.md (DRAFT) when no notes exist. package-info.txt is written last
-#         (H2): its presence means every check above it passed.
+#         tuned/releases/RELEASE_NOTES_<version>.md (DRAFT) unless reviewed notes exist. package-info.txt is
+#         written last (H2): its presence means every check above it passed.
 #
 # Stamped (H7): vllm/_C_stable_libtorch.abi3.so and vllm/_moe_C_stable_libtorch.abi3.so, the two extensions this
 # repo's CMake builds with device code (checked with cuobjdump). Other shared objects are not stamped.
@@ -238,10 +238,12 @@ WHEEL_SHA="$(awk '{print $1}' "${WHEEL}.sha256")"
 echo "Wheel:  ${BUILT_NAME} ($(du -sh "${WHEEL}" | awk '{print $1}'))"
 echo "SHA256: ${WHEEL_SHA}"
 
-# H5: a DRAFT notes file if none is tracked yet; release.sh refuses it until a person has reviewed it and removed
-# the banner. The numbers come from the attached test log (G4).
+# H5: a DRAFT notes file if none exists yet or the existing one is still a draft; release.sh refuses it until a
+# person has reviewed it and removed the banner. The numbers come from the attached test log (G4).
 NOTES="tuned/releases/RELEASE_NOTES_${RELEASE_TAG#v}.md"
-if [[ ! -f "${NOTES}" ]]; then
+# A notes file that still opens with the DRAFT banner is this script's own and is rewritten: the Triton-cache
+# flow runs package.sh twice, and the second wheel (cache shipped) has another sha256 than the first.
+if [[ ! -f "${NOTES}" ]] || head -1 "${NOTES}" | grep -q '^<!-- DRAFT'; then
     mkdir -p tuned/releases
     {
         echo "<!-- DRAFT — not yet published: review every line, then delete this banner and commit. -->"
