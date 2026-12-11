@@ -47,7 +47,8 @@ gpu_tuned_release_gates tag="${RELEASE_TAG}" variant="${GPU_TUNED_VARIANT}" cuda
 
 # A variant that opts in to a shipped Triton cache (GPU_TUNED_TRITON_CACHE_ONLY) releases only a package that ships one
 # (package.sh writes triton_cache=none into a package made for recording) and that tuned/triton_cache.sh verify passed:
-# every recipe served gated with the wheel's own defaults, for this exact wheel.
+# every recipe served gated with the wheel's own defaults, and the acceptance test run against it gated, for this
+# exact wheel.
 TRITON_VERIFY_LOG="${GPU_TUNED_RELEASES_DIR}/TRITON_VERIFY_RESULTS_${GPU_TUNED_VARIANT}.log"
 TRITON_ASSETS=()
 if [[ "${GPU_TUNED_TRITON_CACHE_ONLY:-false}" == "true" ]]; then
@@ -57,11 +58,13 @@ if [[ "${GPU_TUNED_TRITON_CACHE_ONLY:-false}" == "true" ]]; then
         || { echo "ERROR: ${TRITON_VERIFY_LOG} not found; run CUDA_TAG=${CUDA_TAG} bash tuned/triton_cache.sh verify ${GPU_TUNED_VARIANT}." >&2; exit 1; }
     grep -q '^=== Triton cache verify summary: passed ===$' "${TRITON_VERIFY_LOG}" \
         || { echo "ERROR: ${TRITON_VERIFY_LOG} does not show a passing run." >&2; exit 1; }
+    grep -q '^=== Acceptance with the shipped cache: passed ===$' "${TRITON_VERIFY_LOG}" \
+        || { echo "ERROR: ${TRITON_VERIFY_LOG} has no passing acceptance run with the shipped cache; verify again." >&2; exit 1; }
     grep -q "^wheel:   ${WHEEL_NAME} sha256 $(info sha256)\$" "${TRITON_VERIFY_LOG}" \
         || { echo "ERROR: ${TRITON_VERIFY_LOG} verified another wheel than ${WHEEL_NAME} ($(info sha256))." >&2; exit 1; }
     [[ "${TRITON_VERIFY_LOG}" -nt "${WHEEL}" ]] \
         || { echo "ERROR: ${WHEEL_NAME} is newer than ${TRITON_VERIFY_LOG}; verify again." >&2; exit 1; }
-    echo "  ok: Triton cache shipped and verified ($(grep -c '^PASS ' "${TRITON_VERIFY_LOG}") recipes)"
+    echo "  ok: Triton cache shipped and verified (recipes and acceptance with the gate on)"
     TRITON_ASSETS=("${TRITON_VERIFY_LOG}#Triton cache verify results (${GPU_TUNED_VARIANT})")
 fi
 
