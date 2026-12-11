@@ -30,6 +30,7 @@ flashinfer-jit-cache-sm89 @ https://github.com/zbrad/flashinfer/releases/downloa
 # xgrammar 0.2.8's Windows wheel needs 0.1.13 or later (WinError 127 on 0.1.11/0.1.12). Every tilelang release caps
 # apache-tvm-ffi < 0.1.13, so tilelang (the mhc kernels only) is left out on Windows.
 apache-tvm-ffi==0.1.16
+# tokenspeed-mla is left out: cuda.txt installs it on Linux only (platform_system == "Linux").
 
 # pyzmq with libzmq's ipc:// (AF_UNIX) transport on Windows: the zbrad/pyzmq +ipc build. PyPI's Windows wheels are
 # built without it (pyzmq#1981), and vLLM then falls back to loopback TCP for the engine sockets (zmq.has("ipc")).

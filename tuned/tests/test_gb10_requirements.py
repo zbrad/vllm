@@ -1,4 +1,5 @@
-"""requirements/gb10.txt and requirements/rtx40.txt must not drift from upstream's requirements/cuda.txt.
+"""requirements/gb10.txt, rtx40.txt and the native-Windows rtx50win.txt and rtx40win.txt must not drift from upstream's
+requirements/cuda.txt.
 
 Each is cuda.txt with the variant's substitutions applied (torch, flashinfer, and the packages that have no build for
 the tuned torch). An upstream merge moves the cuda.txt pins; a pin left behind in gb10.txt broke the worker at start-up
@@ -16,19 +17,42 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# Substituted on purpose: each file points these at the zbrad wheels for its variant (see the file's header).
-SUBSTITUTED = {"torch", "flashinfer-python"}
+# Substituted on purpose: each file points these at the zbrad wheels for its variant (see the file's header). The
+# native-Windows files also take another apache-tvm-ffi: xgrammar's Windows wheel needs 0.1.13 or later, and rtx40win
+# matches the tvm_ffi.dll its flashinfer kernels link (each file gives the reason).
+SUBSTITUTED = {
+    "gb10": {"torch", "flashinfer-python"},
+    "rtx40": {"torch", "flashinfer-python"},
+    "rtx50win": {"torch", "apache-tvm-ffi"},
+    "rtx40win": {"torch", "flashinfer-python", "apache-tvm-ffi"},
+}
 # Omitted on purpose: no build against the tuned torch exists for these, so a pin would not match it. Add one here only
 # with the reason in the requirements file.
-OMITTED = {"torchaudio", "torchvision", "torchcodec", "pynvvideocodec", "instanttensor"}
-# The pip CUDA components, pinned to the cu134 toolkit in both files (humming-kernels[cu13] leaves them unversioned).
+OMITTED_ALL = {"torchaudio", "torchvision", "torchcodec", "pynvvideocodec", "instanttensor"}
+# On Windows also: tilelang caps apache-tvm-ffi below the 0.1.13 xgrammar needs there, and cuda.txt installs
+# tokenspeed-mla on Linux only. rtx50win has no flashinfer until it is ported.
+OMITTED_WINDOWS = OMITTED_ALL | {"tilelang", "tokenspeed-mla"}
+OMITTED = {
+    "gb10": OMITTED_ALL,
+    "rtx40": OMITTED_ALL,
+    "rtx50win": OMITTED_WINDOWS | {"flashinfer-python"},
+    "rtx40win": OMITTED_WINDOWS,
+}
+# The pip CUDA components, pinned to the cu134 toolkit in every file (humming-kernels[cu13] leaves them unversioned).
 CUDA_COMPONENTS = {"nvidia-cuda-runtime", "nvidia-cuda-nvcc", "nvidia-cuda-nvrtc", "nvidia-nvvm", "nvidia-cuda-crt"}
+# Re-pinned in the native-Windows files from common.txt, whose markers drop them there (platform_machine is AMD64),
+# plus the zbrad/pyzmq +ipc wheel and Triton for Windows. test_windows_repins_match_common_pins checks the first two.
+WINDOWS_REPINS = {"xgrammar", "llguidance"}
+WINDOWS_EXTRA = WINDOWS_REPINS | {"pyzmq", "triton-windows"} | CUDA_COMPONENTS
 # Only in the variant's file on purpose.
 EXTRA = {
     "gb10": {"flashinfer-jit-cache", "flashinfer-jit-cache-sm121a"} | CUDA_COMPONENTS,
     "rtx40": set(CUDA_COMPONENTS),
+    "rtx50win": WINDOWS_EXTRA,
+    "rtx40win": WINDOWS_EXTRA | {"flashinfer-jit-cache", "flashinfer-jit-cache-sm89"},
 }
 VARIANTS = sorted(EXTRA)
+WINDOWS_VARIANTS = ["rtx40win", "rtx50win"]
 
 PIN = re.compile(r"^([A-Za-z0-9_.\-]+)(\[[^\]]*\])?\s*(.*)$")
 
@@ -58,7 +82,7 @@ def test_variant_pins_match_cuda_pins_except_the_declared_ones(variant: str) -> 
     drifted = sorted(
         f"{name}: cuda.txt {cuda[name]!r} vs {variant}.txt {pins[name]!r}"
         for name in cuda
-        if name in pins and name not in SUBSTITUTED and cuda[name] != pins[name]
+        if name in pins and name not in SUBSTITUTED[variant] and cuda[name] != pins[name]
     )
     assert not drifted, f"{variant}.txt pins differ from cuda.txt:\n  " + "\n  ".join(drifted)
 
@@ -67,7 +91,7 @@ def test_variant_pins_match_cuda_pins_except_the_declared_ones(variant: str) -> 
 def test_every_cuda_requirement_is_in_the_variant_or_declared_omitted(variant: str) -> None:
     cuda = Gb10Requirements.read_pins(REPO_ROOT / "requirements" / "cuda.txt")
     pins = Gb10Requirements.read_pins(REPO_ROOT / "requirements" / f"{variant}.txt")
-    missing = sorted(name for name in cuda if name not in pins and name not in OMITTED)
+    missing = sorted(name for name in cuda if name not in pins and name not in OMITTED[variant])
     assert not missing, f"cuda.txt requires {missing}, which {variant}.txt neither pins nor declares omitted"
 
 
@@ -79,11 +103,26 @@ def test_variant_only_requirements_are_declared(variant: str) -> None:
     assert not extra, f"{variant}.txt has {extra}, which cuda.txt does not and this test does not declare"
 
 
-def test_both_variants_pin_the_same_cuda_component_versions() -> None:
+@pytest.mark.parametrize("variant", [v for v in VARIANTS if v != "gb10"])
+def test_variant_pins_the_same_cuda_component_versions_as_gb10(variant: str) -> None:
     gb10 = Gb10Requirements.read_pins(REPO_ROOT / "requirements" / "gb10.txt")
-    rtx40 = Gb10Requirements.read_pins(REPO_ROOT / "requirements" / "rtx40.txt")
-    differ = sorted(name for name in CUDA_COMPONENTS if gb10.get(name) != rtx40.get(name) or not gb10.get(name))
-    assert not differ, f"the CUDA component pins differ between gb10.txt and rtx40.txt (or are missing): {differ}"
+    pins = Gb10Requirements.read_pins(REPO_ROOT / "requirements" / f"{variant}.txt")
+    differ = sorted(name for name in CUDA_COMPONENTS if gb10.get(name) != pins.get(name) or not gb10.get(name))
+    assert not differ, f"the CUDA component pins differ between gb10.txt and {variant}.txt (or are missing): {differ}"
+
+
+@pytest.mark.parametrize("variant", WINDOWS_VARIANTS)
+def test_windows_repins_match_common_pins(variant: str) -> None:
+    # The same version as common.txt; only the marker differs (sys_platform == "win32").
+    common = Gb10Requirements.read_pins(REPO_ROOT / "requirements" / "common.txt")
+    pins = Gb10Requirements.read_pins(REPO_ROOT / "requirements" / f"{variant}.txt")
+    drifted = sorted(
+        f"{name}: common.txt {common.get(name)!r} vs {variant}.txt {pins.get(name)!r}"
+        for name in WINDOWS_REPINS
+        if common.get(name, "").split(";")[0].strip() != pins.get(name, "").split(";")[0].strip()
+        or not common.get(name)
+    )
+    assert not drifted, f"{variant}.txt re-pins differ from common.txt:\n  " + "\n  ".join(drifted)
 
 
 # tuned/requirements-test.txt takes upstream's test pins (requirements/test/cuda.txt), except these, each with its
