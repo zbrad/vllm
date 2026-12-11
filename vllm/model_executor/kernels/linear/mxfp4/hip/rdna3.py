@@ -35,7 +35,7 @@ from vllm.platforms import current_platform
 from vllm.utils.import_utils import has_quark
 from vllm.utils.torch_utils import direct_register_custom_op
 
-from .base import MxFp4LinearKernel, MxFp4LinearLayerConfig
+from ..base import MxFp4LinearKernel, MxFp4LinearLayerConfig
 
 MAX_W4A8_BATCH_SIZE = 8
 _MXFP4_GROUP_SIZE = 32
