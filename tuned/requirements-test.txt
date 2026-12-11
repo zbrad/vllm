@@ -1,11 +1,11 @@
 # Test tooling for tuned/full_test.sh and tuned/smoke_test.sh, installed into the toolkit's build venv.
 # The versions are upstream's (requirements/test/cuda.txt) for what tests/conftest.py and the smoke tests
 # import. torch, flashinfer and the nvidia wheels are deliberately absent: the GB10 torch is already in the venv.
-pytest==9.1.0
+pytest==9.2.0
 tblib==3.1.0
 pillow==13.0.0
-transformers==5.19.0
-huggingface-hub==1.31.0
+transformers==5.27.0
+huggingface-hub==2.6.0
 numpy==2.4.6  # upstream pins 2.2.6, which has no cp314 wheel: pip built it from source against the host libopenblas, so import numpy broke when that package was removed. 2.4.6 is a binary wheel and satisfies ml-dtypes (>=2.3.0 on 3.14).
-pyyaml==6.0.2
+pyyaml==6.0.3
 requests==2.34.2
