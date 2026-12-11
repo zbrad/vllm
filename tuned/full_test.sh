@@ -14,9 +14,10 @@
 #   1. the gates above: wheel label and build commit, H6 source check, the compiled extensions load from the
 #      wheel, the toolkit libraries resolve (G2), the single-arch check (verify_arch) passes;
 #   2. the import check build.sh used to run at its end: vllm imports and FA2 or FA3 flash-attn loads;
-#   3. tuned/gb10_acceptance_test.sh: small stand-ins for NemotronH and DeepSeek-V4, load and generate
-#      (needs a Hugging Face download; a stand-in is not the target model);
-#   4. python -m pytest tuned/tests: the tuned tooling's own tests (no GPU, except the reshape_and_cache_flash check).
+#   3. python -m pytest tuned/tests: the tuned tooling's own tests (no GPU, except the reshape_and_cache_flash check).
+#      Run before acceptance: they take seconds, and a failure here skips the long acceptance run;
+#   4. tuned/gb10_acceptance_test.sh: small stand-ins for NemotronH and DeepSeek-V4, load and generate
+#      (needs a Hugging Face download; a stand-in is not the target model).
 # Skips by design, named in the log header: everything in tests/ (upstream's suite) and multi-GPU
 # behaviour (a tuned build is single-GPU: CUDA_VISIBLE_DEVICES is pinned to one device).
 #
@@ -96,7 +97,7 @@ fi
     echo "wheel:   $(basename "${WHEEL}") sha256 $(sha256sum "${WHEEL}" | awk '{print $1}')"
     echo "torch:   $(cd "${TESTDIR}" && "${PY}" -I -c 'import torch; print(torch.__version__, "cuda", torch.version.cuda, torch.cuda.get_device_name(0) if torch.cuda.is_available() else "no device")' 2>&1 | tail -1)"
     echo "tools:   $("${PY}" -m pip freeze 2>/dev/null | grep -iE '^(pytest|setuptools|wheel|ninja|cmake)[=@ ]' | tr '\n' ' ')"
-    echo "scope:   gates; import check; tuned/gb10_acceptance_test.sh (stand-ins, all variants); python -m pytest tuned/tests"
+    echo "scope:   gates; import check; python -m pytest tuned/tests; tuned/gb10_acceptance_test.sh (stand-ins, all variants)"
     echo "devices: CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES} (single-GPU build: multi-GPU tests are not part of its scope)"
     echo "skips by design: upstream's pytest suite (tests/) is not run (G3, recorded decision, docs/ARCHITECTURE.md); no multi-GPU tests"
     echo "gates: wheel installed --no-deps in the build venv; vllm and _C_stable_libtorch load from it; toolkit libs resolve under ${CUDA_HOME}; single-arch ${GPU_TUNED_TORCH_ARCH}; build commit ${BUILD_COMMIT} == HEAD outside tuned/"
@@ -135,14 +136,19 @@ STATUS=0
 echo "=== gates and import check ===" | tee -a "${RESULTS_FILE}"
 logrun gate_checks || STATUS=1
 echo "" | tee -a "${RESULTS_FILE}"
-echo "=== tuned/gb10_acceptance_test.sh (stand-ins; needs a Hugging Face download) ===" | tee -a "${RESULTS_FILE}"
-TUNED_PYTHON="${PY}" bash tuned/gb10_acceptance_test.sh 2>&1 | tee -a "${RESULTS_FILE}"
-[[ ${PIPESTATUS[0]} -eq 0 ]] || { STATUS=1; echo "gb10_acceptance_test.sh FAILED" | tee -a "${RESULTS_FILE}"; }
+echo "=== python -m pytest tuned/tests ===" | tee -a "${RESULTS_FILE}"
+TUNED_TESTS_OK=1
+(cd "${REPO_ROOT}" && env PYTHONPATH="${REPO_ROOT}/tuned" "${PY}" -m pytest -q -p no:cacheprovider tuned/tests) 2>&1 | tee -a "${RESULTS_FILE}"
+[[ ${PIPESTATUS[0]} -eq 0 ]] || { STATUS=1; TUNED_TESTS_OK=0; echo "tuned/tests FAILED" | tee -a "${RESULTS_FILE}"; }
 
 echo "" | tee -a "${RESULTS_FILE}"
-echo "=== python -m pytest tuned/tests ===" | tee -a "${RESULTS_FILE}"
-(cd "${REPO_ROOT}" && env PYTHONPATH="${REPO_ROOT}/tuned" "${PY}" -m pytest -q -p no:cacheprovider tuned/tests) 2>&1 | tee -a "${RESULTS_FILE}"
-[[ ${PIPESTATUS[0]} -eq 0 ]] || { STATUS=1; echo "tuned/tests FAILED" | tee -a "${RESULTS_FILE}"; }
+echo "=== tuned/gb10_acceptance_test.sh (stand-ins; needs a Hugging Face download) ===" | tee -a "${RESULTS_FILE}"
+if [[ "${TUNED_TESTS_OK}" -eq 1 ]]; then
+    TUNED_PYTHON="${PY}" bash tuned/gb10_acceptance_test.sh 2>&1 | tee -a "${RESULTS_FILE}"
+    [[ ${PIPESTATUS[0]} -eq 0 ]] || { STATUS=1; echo "gb10_acceptance_test.sh FAILED" | tee -a "${RESULTS_FILE}"; }
+else
+    echo "gb10_acceptance_test.sh SKIPPED: tuned/tests failed; fix those first" | tee -a "${RESULTS_FILE}"
+fi
 
 echo "" >> "${RESULTS_FILE}"
 echo "finished: $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "${RESULTS_FILE}"

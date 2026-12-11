@@ -37,6 +37,15 @@ echo "Venv:      ${VENV_DIR}"
 echo "Python:    $(python3 --version)"
 echo ""
 
+# Preflight, before any dependency install or compile: the checks that need neither the wheel nor a GPU. A requirements
+# pin left behind by an upstream merge, or a relative import broken by a module move, otherwise surfaced only at the end
+# of full_test.sh (2026-12-11: the rtx40 pins, the test pins and mxfp4/hip/rdna3.py, each after a full compile).
+echo "Preflight: requirements pins and relative imports"
+pip install --quiet "$(grep -E '^pytest==' tuned/requirements-test.txt)"
+python3 -m pytest -q -p no:cacheprovider tuned/tests/test_gb10_requirements.py tuned/tests/test_relative_imports.py \
+    || { echo "ERROR: preflight failed; fix the above before building." >&2; exit 1; }
+echo ""
+
 echo "Installing build-time requirements..."
 pip install --upgrade pip
 pip install build wheel
