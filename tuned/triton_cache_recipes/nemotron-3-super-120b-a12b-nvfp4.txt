@@ -1,6 +1,8 @@
 # The model the gb10 wheel is packaged-checked with, FlashInfer Mamba backend, TP 1. The hub's refs/main points at a
 # config-only snapshot, so the revision with the weights is named. On a node whose health watchdog times out
 # nvidia-smi during a ~70 GB load, recording it can reboot the node.
+# 0.70, not 0.75 (2026-12-11): at 0.75 the 0.35.0rc1 recording fell to 14 GB MemAvailable during FlashInfer attention
+# warmup and the recorder's 16 GB guard stopped it; 0.70 leaves about 6 GB more (KV cache about 12 GiB at 8192 tokens).
 model nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4
 revision 4f0cf9daaeb7a4d5e23f80a00e7ed15f0e03caf6
-args --mamba-backend flashinfer --max-model-len 8192 --gpu-memory-utilization 0.75
+args --mamba-backend flashinfer --max-model-len 8192 --gpu-memory-utilization 0.70
