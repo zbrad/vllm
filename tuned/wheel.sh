@@ -57,12 +57,25 @@ echo "Git commit:           $(git rev-parse --short HEAD)"
 # --skip-dependency-check: pyproject.toml pins torch==2.13.0 for upstream's own build, but this venv deliberately
 # holds the tuned torch wheel from requirements/gb10.txt (the old pip install --no-build-isolation never checked
 # that pin either; build.sh dropped upstream's torch line from the build requirements for the same reason).
-python3 -m build --wheel --no-isolation --skip-dependency-check --outdir "${GPU_TUNED_WHEEL_DIR}" \
+# A release branch (GPU_TUNED_UPSTREAM_RELEASE, tuned/repo.env) is named after its upstream release, checked by
+# tuned/upstream_version.py; the pretend version reaches only this build (--no-isolation builds nothing else).
+SCM_VERSION=()
+if [[ -n "${GPU_TUNED_UPSTREAM_RELEASE:-}" ]]; then
+    PUBLIC_VERSION="$(python3 -I "${REPO_ROOT}/tuned/upstream_version.py" "${REPO_ROOT}" \
+        "${GPU_TUNED_UPSTREAM_RELEASE}" "${GPU_TUNED_UPSTREAM_REF}")" || exit 1
+    SCM_VERSION=(env "SETUPTOOLS_SCM_PRETEND_VERSION=${PUBLIC_VERSION}")
+    echo "Upstream release:     ${GPU_TUNED_UPSTREAM_RELEASE} (wheel version ${PUBLIC_VERSION}+${LOCAL_VERSION})"
+fi
+"${SCM_VERSION[@]}" python3 -m build --wheel --no-isolation --skip-dependency-check --outdir "${GPU_TUNED_WHEEL_DIR}" \
     --config-setting="--build-option=build --build-base=${GPU_TUNED_CMAKE_DIR}"
 
 WHEEL="$(ls "${GPU_TUNED_WHEEL_DIR}"/vllm-*.whl 2>/dev/null | head -1)"
 [[ -n "${WHEEL}" ]] || { echo "ERROR: no wheel found in ${GPU_TUNED_WHEEL_DIR}" >&2; exit 1; }
 VERSION="$(gpu_tuned_wheel_version "${WHEEL}" vllm)" || exit 1
+[[ -z "${PUBLIC_VERSION:-}" || "${VERSION}" == "${PUBLIC_VERSION}+"* ]] || {
+    echo "ERROR: $(basename "${WHEEL}") is version ${VERSION}, not the upstream release ${PUBLIC_VERSION}." >&2
+    exit 1
+}
 [[ "${VERSION}" == *"+${GPU_TUNED_VARIANT}.cu${CUDA_VERSION_COMPACT}.${LABEL}" ]] || {
     echo "ERROR: $(basename "${WHEEL}") is version ${VERSION}, not carrying +${GPU_TUNED_VARIANT}.cu${CUDA_VERSION_COMPACT}.${LABEL} from the release label." >&2
     exit 1
