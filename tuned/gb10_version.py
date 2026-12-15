@@ -31,7 +31,8 @@ ENV_LOCAL_VERSION = "VLLM_GB10_LOCAL_VERSION"
 # date, docs/ARCHITECTURE.md E1); a zero-led date or sequence is not canonical (PEP 440 rewrites it).
 LABEL_RE = re.compile(
     r"^(?P<variant>[a-z][a-z0-9]*)\.cu(?P<cuda>[0-9]+)"
-    r"\.(?P<date>[1-9][0-9]{7})(?:\.(?P<seq>0|[1-9][0-9]*))?$"
+    r"\.(?:(?P<stamp>[1-9][0-9]{11})"
+    r"|(?P<date>[1-9][0-9]{7})(?:\.(?P<seq>0|[1-9][0-9]*))?)$"
 )
 
 
@@ -73,9 +74,16 @@ class Gb10Version:
         if match is None:
             raise ValueError(
                 f"{ENV_LOCAL_VERSION}={value!r} is not <variant>.cu<cuda>."
-                "<YYYYMMDD>[.<seq>] (for example gb10.cu134.20261011)."
+                "<YYYYMMDDhhmm> or the older <variant>.cu<cuda>.<YYYYMMDD>[.<seq>] "
+                "(for example gb10.cu134.202612152147)."
             )
-        if not Gb10Version._is_calendar_date(match.group("date")):
+        stamp = match.group("stamp")
+        if stamp is not None and not Gb10Version._is_stamp(stamp):
+            raise ValueError(
+                f"{ENV_LOCAL_VERSION}={value!r} carries {stamp}, which is not a "
+                "real UTC date and 24-hour time as YYYYMMDDhhmm."
+            )
+        if stamp is None and not Gb10Version._is_calendar_date(match.group("date")):
             raise ValueError(
                 f"{ENV_LOCAL_VERSION}={value!r} carries {match.group('date')}, "
                 "which is not a real calendar date."
@@ -151,6 +159,16 @@ class Gb10Version:
         ``gpu_tuned_nvcc_compact``.
         """
         return cuda_release.replace(".", "")
+
+    @staticmethod
+    def _is_stamp(label: str) -> bool:
+        """Return whether a 12-digit ``YYYYMMDDhhmm`` (tuned-common's UTC stamp label,
+        2026-12-15) is a real calendar day and 24-hour time."""
+        try:
+            datetime.datetime.strptime(label, "%Y%m%d%H%M")
+        except ValueError:
+            return False
+        return True
 
     @staticmethod
     def _is_calendar_date(label: str) -> bool:

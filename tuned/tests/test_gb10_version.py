@@ -167,3 +167,25 @@ def test_write_version_file_without_a_commit_writes_none(tmp_path: Path) -> None
     path.write_text("__version__ = version = '0.33.1'\n", encoding="utf-8")
     Gb10Version.write_version_file(str(path), "0.33.1+gb10.cu134.20261113.0")
     assert runpy.run_path(str(path))["__commit_id__"] is None
+
+
+@pytest.mark.parametrize(
+    "value", ["gb10.cu134.202612152147", "gb10.cu134.202612150530"]
+)
+def test_local_suffix_accepts_utc_stamp(value: str) -> None:
+    assert Gb10Version.local_suffix("13.4", {ENV_LOCAL_VERSION: value}) == value
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "gb10.cu134.202612152400",  # hour 24
+        "gb10.cu134.202612152160",  # minute 60
+        "gb10.cu134.202602301200",  # 30 February
+        "gb10.cu134.202612152147.1",  # a stamp takes no sequence
+        "gb10.cu134.2026121521470",  # 13 digits
+    ],
+)
+def test_local_suffix_refuses_bad_stamp(value: str) -> None:
+    with pytest.raises(ValueError):
+        Gb10Version.local_suffix("13.4", {ENV_LOCAL_VERSION: value})
