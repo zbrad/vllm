@@ -48,9 +48,9 @@ Tracked release notes are `tuned/releases/RELEASE_NOTES_<version>.md`. `package.
 
 ## Identity
 
-The wheel's version is vLLM's public version plus `+<variant>.cu<cuda>.<YYYYMMDD>[.<seq>]` (E1), e.g.
-`0.11.2.dev278+gb10.cu134.20261019.0`. The date is the UTC committer date of the tuned commit and the sequence,
-always written, is the lowest unused one among the repo's tags (E3). `wheel.sh` allocates the label once and
+The wheel's version is vLLM's public version plus `+<variant>.cu<cuda>.<YYYYMMDDhhmm>` (E1), e.g.
+`0.35.0+gb10.cu134.202612152045`: the UTC clock when `wheel.sh` allocates it (E3). Releases before 2026-12-15
+carry `<YYYYMMDD>.<seq>` (HEAD's UTC commit date and a per-date sequence) and stay valid. `wheel.sh` allocates the label once and
 records it in `release-label`; `package.sh` and `release.sh` read it and never recompute it (E4). The release
 tag is `v<version>`.
 
