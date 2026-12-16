@@ -1,0 +1,4 @@
+# Upstream's ignore rules (e.g. lib/, whose !.buildkite/scripts/lib/ exception names
+# the original path) must not hide the quarantined copies.
+!*
+!*/
