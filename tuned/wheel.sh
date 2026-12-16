@@ -6,8 +6,8 @@
 #
 #   CUDA_TAG=cu134 bash tuned/wheel.sh gb10     (normally run by tuned/build.sh)
 #
-# The release label (E3/E4) is allocated here, once: HEAD's UTC commit date and the lowest unused sequence
-# among origin's tags. setup.py puts it in the wheel's local version through VLLM_GB10_LOCAL_VERSION.
+# The release label (E3/E4) is allocated here, once: the UTC clock now, one 12-digit <YYYYMMDDhhmm>.
+# setup.py puts it in the wheel's local version through VLLM_GB10_LOCAL_VERSION.
 # release-label and build-commit are written last, so their presence means the build finished.
 # The CMake build directory is GPU_TUNED_CMAKE_DIR: setuptools' build --build-base moves build_temp and
 # build_lib under it, so the repo's everyday build/ is not written (C6, C1).
