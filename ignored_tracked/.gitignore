@@ -1,0 +1,5 @@
+# Re-include everything: the repo's own ignore rules (unanchored ones such as
+# *.png, or an exception that names the original path) must not hide these
+# files (tuned-common tools/ignored_tracked.py, requirement J6).
+!*
+!*/

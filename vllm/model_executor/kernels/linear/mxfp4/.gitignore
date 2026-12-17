@@ -1,0 +1,4 @@
+# Fork-owned: re-includes tracked files that upstream's ignore rules match,
+# kept in place because something reads them by path (tuned-common
+# tools/ignored_tracked.py --keep, requirement J6).
+!/rdna3_hip.py
