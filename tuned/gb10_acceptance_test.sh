@@ -7,15 +7,19 @@
 # AOT build was scoped to (NemotronH hybrid Mamba+Attention, DeepSeek-V4
 # MLA), without needing the real 120B/multi-hundred-GB checkpoints.
 #
-# This asserts "these architectures run correctly on the GB10 stack", NOT
-# "the AOT cache covers these ops" -- investigation found strict no-JIT
-# coverage is not achievable with small stand-ins for either family (see
-# per-model notes below), so JIT is left enabled (FLASHINFER_DISABLE_JIT
-# empty) here by default. The packaged wheel, which defaults it to 1, is what
-# enforces the stronger, AOT-only guarantee for the real target-shaped
-# models. To test under strict no-JIT instead, run with
-# FLASHINFER_DISABLE_JIT=1 set (flashinfer checks this env var truthily, so
-# only empty vs non-empty matters, not "0" vs "1").
+# On gb10 it runs strict no-JIT by default, as the shipped gb10 wheel does
+# (tuned/package.sh sets TunedFlags.FLASHINFER_DISABLE_JIT for gb10 only):
+# FLASHINFER_DISABLE_JIT=1 and FLASHINFER_NO_DOWNLOAD=1, so an op outside
+# flashinfer's AOT cache, or a kernel artifact that is not installed, fails
+# the run by name instead of being JIT-built or downloaded. Evidence that the
+# stand-ins pass that way: 2026-12-11 at 96bc0e29ff, all four runnable ones
+# passed with both set and flashinfer logged "runs pre-built kernels only"
+# (an earlier note here said strict no-JIT coverage was not achievable with
+# small stand-ins; that is no longer true). To allow JIT and downloads, pass
+# both EMPTY: FLASHINFER_DISABLE_JIT= FLASHINFER_NO_DOWNLOAD= (flashinfer
+# checks them truthily, so only empty vs non-empty matters). Other variants
+# ship no flashinfer AOT cache for these ops (rtx40: tuned/repo.env) and keep
+# JIT allowed.
 
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -23,13 +27,17 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # so `from vllm import` loads the installed wheel and not the source tree.
 : "${TUNED_PYTHON:?TUNED_PYTHON must name the toolkit venv python (tuned/full_test.sh sets it)}"
 
-# flashinfer checks this env var truthily (os.environ.get in flashinfer/jit/core.py), so an
-# empty value means JIT stays allowed; pass it non-empty to force strict no-JIT instead.
-# It is exported EMPTY rather than unset: the installed tuned wheel defaults an unset
-# FLASHINFER_DISABLE_JIT to 1 (vllm/env_override.py, TunedFlags), and an explicit empty
-# value, unlike an unset one, wins over that default.
-if [[ -z "${FLASHINFER_DISABLE_JIT-}" ]]; then
-  export FLASHINFER_DISABLE_JIT=""
+# flashinfer checks both truthily (flashinfer/jit/core.py, jit/cubin_loader.py). gb10:
+# default both to 1 unless set; an explicit empty value (JIT allowed) is kept. Set here
+# rather than left to the wheel, because a build tested before package.sh has the flag
+# still False. Other variants: FLASHINFER_DISABLE_JIT is exported EMPTY rather than
+# unset, since an explicit empty value wins over the wheel's setdefault
+# (vllm/env_override.py) the same way.
+if [[ "${GPU_TUNED_VARIANT:-gb10}" == "gb10" ]]; then
+  export FLASHINFER_DISABLE_JIT="${FLASHINFER_DISABLE_JIT-1}"
+  export FLASHINFER_NO_DOWNLOAD="${FLASHINFER_NO_DOWNLOAD-1}"
+else
+  export FLASHINFER_DISABLE_JIT="${FLASHINFER_DISABLE_JIT-}"
 fi
 
 # Same assertion tuned/run_gb10.sh makes (see _check_flash_attn_ptx_compat
@@ -200,7 +208,8 @@ for entry in "${MODELS[@]}"; do
 
   echo "=========================================="
   echo "Testing: ${model_id} (${label})"
-  echo "FLASHINFER_DISABLE_JIT=${FLASHINFER_DISABLE_JIT:-<unset, JIT allowed>}" \
+  echo "FLASHINFER_DISABLE_JIT=${FLASHINFER_DISABLE_JIT:-<empty, JIT allowed>}" \
+    "FLASHINFER_NO_DOWNLOAD=${FLASHINFER_NO_DOWNLOAD:-<empty or unset, downloads allowed>}" \
     "kv_cache_dtype=${kv_cache_dtype:-auto} mamba_backend=${mamba_backend:-triton}"
   echo "=========================================="
 
