@@ -1,5 +1,0 @@
-# thinkingmachines/Inkling-2-Mini (Inkling-2 MoE, BF16); gb10 (sm_121a), TP 1. Trial model (2026-12-19), recorded at the gb10 acceptance
-# test's settings (max_model_len 512) and the share it passed with; other --max-model-len or --max-num-seqs
-# values can need other Triton kernels.
-model thinkingmachines/Inkling-2-Mini
-args --max-model-len 512 --gpu-memory-utilization 0.35
