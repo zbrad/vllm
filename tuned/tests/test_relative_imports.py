@@ -41,6 +41,8 @@ class _RelativeImports:
                     parts = node.module.split(".")
                     if parts[0].startswith("_C") or cls.exists(base + parts):
                         continue  # _C* are compiled extensions, built, not in the tree
+                    if base == ["vllm"] and parts == ["_version"]:
+                        continue  # vllm/_version.py is written by the build (git-ignored)
                 elif all(cls.exists(base + [alias.name]) for alias in node.names):
                     continue
                 elif cls.exists(base):
