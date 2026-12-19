@@ -1,0 +1,5 @@
+# openbmb/MiniCPM5-15B-A2.5B (MiniCPM5 MoE, BF16); gb10 (sm_121a), TP 1. Trial model (2026-12-19), recorded at the gb10 acceptance
+# test's settings (max_model_len 512) and the share it passed with; other --max-model-len or --max-num-seqs
+# values can need other Triton kernels.
+model openbmb/MiniCPM5-15B-A2.5B
+args --max-model-len 512 --gpu-memory-utilization 0.40

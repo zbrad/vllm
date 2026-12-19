@@ -1,0 +1,5 @@
+# LiquidAI/LFM2.5-24B-A2B (LFM2.5 hybrid (conv + attention) MoE, BF16); gb10 (sm_121a), TP 1. Trial model (2026-12-19), recorded at the gb10 acceptance
+# test's settings (max_model_len 512) and the share it passed with; other --max-model-len or --max-num-seqs
+# values can need other Triton kernels.
+model LiquidAI/LFM2.5-24B-A2B
+args --max-model-len 512 --gpu-memory-utilization 0.50

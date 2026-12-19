@@ -1,0 +1,11 @@
+# ornith-ai/Ornith-1.5-35B-A3B-NVFP4 (Qwen3.5-family GDN MoE, NVFP4; GDN prefill on FlashInfer (auto)); gb10 (sm_121a), TP 1, max_model_len 512, gpu_memory_utilization 0.45.
+# Recorded 2026-12-19 from the units a run of vllm 0.35.0+gb10.cu134.202612190943 compiled (CuTe DSL compile
+# allowed in-process for the recording only). Other serving settings may need other units.
+skinny_bfloat16_r1_b128_o1_u1_v2_k2048_res0_pdl1
+skinny_bfloat16_r2_b128_o1_u1_v2_k2048_res0_pdl1
+skinny_bfloat16_r4_b128_o1_u1_v2_k2048_res0_pdl1
+jit {"init":{"prefetch_pdl_weights":false},"kernel":"vllm.model_executor.kernels.linear.cute_dsl.ll_bf16:LLBf16Gemm","key":{"dataclass":"vllm.model_executor.kernels.linear.cute_dsl.ll_bf16:LLBf16Gemm.CompileKey","fields":{"K":0,"M":0,"backend":"splitk","bs":0,"num_stages":4,"output_dtype":{"torch.dtype":"float32"},"split_k":6}},"method":"_compile_splitk"}
+jit {"init":{"prefetch_pdl_weights":false},"kernel":"vllm.model_executor.kernels.linear.cute_dsl.ll_bf16:LLBf16Gemm","key":{"dataclass":"vllm.model_executor.kernels.linear.cute_dsl.ll_bf16:LLBf16Gemm.CompileKey","fields":{"K":2048,"M":1,"backend":"dotprod","bs":128,"num_stages":0,"output_dtype":{"torch.dtype":"float32"},"split_k":0}},"method":"_compile_dotprod"}
+jit {"init":{"prefetch_pdl_weights":false},"kernel":"vllm.model_executor.kernels.linear.cute_dsl.ll_bf16:LLBf16Gemm","key":{"dataclass":"vllm.model_executor.kernels.linear.cute_dsl.ll_bf16:LLBf16Gemm.CompileKey","fields":{"K":2048,"M":2,"backend":"dotprod","bs":128,"num_stages":0,"output_dtype":{"torch.dtype":"float32"},"split_k":0}},"method":"_compile_dotprod"}
+jit {"init":{"prefetch_pdl_weights":false},"kernel":"vllm.model_executor.kernels.linear.cute_dsl.ll_bf16:LLBf16Gemm","key":{"dataclass":"vllm.model_executor.kernels.linear.cute_dsl.ll_bf16:LLBf16Gemm.CompileKey","fields":{"K":2048,"M":3,"backend":"dotprod","bs":128,"num_stages":0,"output_dtype":{"torch.dtype":"float32"},"split_k":0}},"method":"_compile_dotprod"}
+jit {"init":{"prefetch_pdl_weights":false},"kernel":"vllm.model_executor.kernels.linear.cute_dsl.ll_bf16:LLBf16Gemm","key":{"dataclass":"vllm.model_executor.kernels.linear.cute_dsl.ll_bf16:LLBf16Gemm.CompileKey","fields":{"K":2048,"M":4,"backend":"dotprod","bs":128,"num_stages":0,"output_dtype":{"torch.dtype":"float32"},"split_k":0}},"method":"_compile_dotprod"}
