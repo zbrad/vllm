@@ -331,6 +331,16 @@ if _TunedFlags.FLASHINFER_DISABLE_JIT:
     # by name (flashinfer/jit/cubin_loader.py) instead of being fetched from NVIDIA.
     os.environ.setdefault("FLASHINFER_NO_DOWNLOAD", "1")
 
+if _TunedFlags.CUTEDSL_COMPILE_BLOCKED:
+    # FlashInfer's norms default to CuTe DSL kernels compiled in-process at first use
+    # (flashinfer/norm/kernels, plain cute.compile), which the CuTe DSL gate blocks: a
+    # model calling gemma_fused_add_rmsnorm (Qwen3.5-family) failed to start with
+    # CutedslCompileBlocked (FusedAddRMSNormKernel). Its CUDA norm module ships
+    # pre-built in flashinfer-jit-cache (jit_cache/norm/norm.so), and FlashInfer calls
+    # the two functionally equivalent (flashinfer/norm/__init__.py _use_cuda_norm).
+    # Read once when flashinfer.norm is imported, so it must be set before that.
+    os.environ.setdefault("FLASHINFER_USE_CUDA_NORM", "1")
+
 if _TunedFlags.TRITON_CACHE_ONLY:
     # Triton imports the manager itself when it first needs one, so importing vllm
     # does not import triton here.
