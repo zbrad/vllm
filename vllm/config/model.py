@@ -741,6 +741,10 @@ class ModelConfig:
         self.hf_image_processor_config: dict[str, Any] = {}
 
         architectures = self.architectures
+        from vllm.ext.triton_model_check import TritonModelCheck
+
+        # Tuned builds: refuse a model the shipped Triton cache cannot serve.
+        TritonModelCheck.check(self.model, architectures)
         registry = self.registry
         is_generative_model = registry.is_text_generation_model(architectures, self)
         is_pooling_model = registry.is_pooling_model(architectures, self)

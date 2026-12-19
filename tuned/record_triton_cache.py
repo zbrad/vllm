@@ -390,6 +390,7 @@ class triton_cache_tool:
                 server.stop()
             cubins = sum(1 for _ in cache.rglob("*.cubin"))
             summary = {"recipe": r.name, "model": r.model, "revision": r.revision, "args": r.args,
+                       "architectures": self.architectures(python, r, env),
                        "ready_s": round(ready_s, 1), "ok": run.ok, "failed": run.failed, "alive_after": alive,
                        "cubins": cubins}
             (out / f"{r.name}.json").write_text(json.dumps(summary, indent=1) + "\n")
@@ -462,6 +463,16 @@ class triton_cache_tool:
         logger.info("merged %d recipes into %s: %d cubins, %d launcher(s), %d autotune conflicts (first kept)",
                     len(recipe_dirs), dest, sum(1 for _ in dest.rglob("*.cubin")), len(launchers), conflicts)
         return self.check(dest)
+
+    @staticmethod
+    def architectures(python: Path, r: recipe, env: dict[str, str]) -> list[str]:
+        """The model's config.json architectures, read from the local Hugging Face cache."""
+        code = ("import json, sys; from huggingface_hub import hf_hub_download; "
+                "print(json.dumps(json.load(open(hf_hub_download(sys.argv[1], 'config.json', "
+                "revision=sys.argv[2] or None))).get('architectures') or []))")
+        out = subprocess.run([str(python), "-I", "-c", code, r.model, r.revision or ""], capture_output=True,
+                             text=True, check=True, cwd="/", env={**env, "HF_HUB_OFFLINE": "1"}).stdout
+        return json.loads(out)
 
     @staticmethod
     def bundled_ptxas(python: Path) -> dict[str, str]:
