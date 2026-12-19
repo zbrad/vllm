@@ -63,6 +63,8 @@ if [[ "${GPU_TUNED_NEEDS_PREBUILT_DEPS}" == "true" ]]; then
     # Non-fatal: surfaces a stock torch or flashinfer that replaced a tuned one before the build relies on it.
     gpu_tuned_audit_pinned pip "torch=${GPU_TUNED_VARIANT}" "vllm_flash_attn=${GPU_TUNED_VARIANT}" "flashinfer-python=${GPU_TUNED_VARIANT}"
     gpu_tuned_audit_stray pip flashinfer-cubin
+    # Fatal (H15): every zbrad-published package in the build venv is zbrad's build, at its pin.
+    gpu_tuned_check_zbrad_builds "${VENV_DIR}" "${GPU_TUNED_VARIANT}" "requirements/${GPU_TUNED_VARIANT}.txt" || exit 1
 
     echo "Validating installed build-info stamps carry provenance for this variant"
     # Fatal on purpose: a missing or wrong stamp means an unstamped producer wheel or a wrong install.
