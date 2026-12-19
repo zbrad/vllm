@@ -46,6 +46,11 @@ torchvision @ https://github.com/zbrad/vision/releases/download/v0.29.2%2Bgb10.c
 flashinfer-python @ https://github.com/zbrad/flashinfer/releases/download/v0.7.6.post1%2Bgb10.cu134.202612190824/flashinfer_python-0.7.6.post1%2Bgb10.cu134.202612190824-py3-none-any.whl
 flashinfer-jit-cache @ https://github.com/zbrad/flashinfer/releases/download/v0.7.6.post1%2Bgb10.cu134.202612190824/flashinfer_jit_cache-0.7.6.post1%2Bgb10.cu134.202612190824-py3-none-any.whl
 flashinfer-jit-cache-sm121a @ https://github.com/zbrad/flashinfer/releases/download/v0.7.6.post1%2Bgb10.cu134.202612190824/flashinfer_jit_cache_sm121a-0.7.6.post1%2Bgb10.cu134.202612190824-cp39-abi3-linux_aarch64.whl
+# pyzmq from zbrad/pyzmq (27.3.0+ipc): the same pyzmq 27.3.0 / libzmq 4.3.5 as PyPI's, whose Linux wheels already
+# have ipc://. Pinned so the build and test venvs hold zbrad's build of every package zbrad publishes (H15,
+# gpu_tuned_check_zbrad_builds; user 2026-12-19). Upstream's requirements/common.txt asks for pyzmq >= 25.0.0.
+# Built on Ubuntu 24.04, tagged linux_aarch64 (not manylinux): needs glibc 2.39 or newer.
+pyzmq @ https://github.com/zbrad/pyzmq/releases/download/v27.3.0%2Bipc.20261110.0/pyzmq-27.3.0%2Bipc.20261110.0-cp312-abi3-linux_aarch64.whl
 apache-tvm-ffi==0.1.11
 tilelang==0.1.12
 # >=1.31.0 keeps execution plans alive for the CUDA graphs recorded from them

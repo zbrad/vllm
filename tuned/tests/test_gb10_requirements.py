@@ -24,9 +24,10 @@ SUBSTITUTED = {"gb10": {"torch", "flashinfer-python", "torchvision"}, "rtx40": {
 OMITTED = {"torchaudio", "torchvision", "torchcodec", "pynvvideocodec", "instanttensor"}
 # The pip CUDA components, pinned to the cu134 toolkit in both files (humming-kernels[cu13] leaves them unversioned).
 CUDA_COMPONENTS = {"nvidia-cuda-runtime", "nvidia-cuda-nvcc", "nvidia-cuda-nvrtc", "nvidia-nvvm", "nvidia-cuda-crt"}
-# Only in the variant's file on purpose.
+# Only in the variant's file on purpose. gb10's pyzmq is zbrad/pyzmq's build (common.txt asks for pyzmq >= 25.0.0):
+# build and test venvs hold zbrad's build of every package zbrad publishes (H15).
 EXTRA = {
-    "gb10": {"flashinfer-jit-cache", "flashinfer-jit-cache-sm121a", "triton"} | CUDA_COMPONENTS,
+    "gb10": {"flashinfer-jit-cache", "flashinfer-jit-cache-sm121a", "triton", "pyzmq"} | CUDA_COMPONENTS,
     "rtx40": set(CUDA_COMPONENTS),
 }
 VARIANTS = sorted(EXTRA)
