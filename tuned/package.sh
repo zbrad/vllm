@@ -160,9 +160,14 @@ if [[ "${GPU_TUNED_TRITON_CACHE_ONLY:-false}" == "true" ]]; then
         TRITON_PIN="$(sed -nE 's/^triton==([^ #]+).*/\1/p' "requirements/${GPU_TUNED_VARIANT}.txt")"
         [[ -n "${TRITON_PIN}" && "$(manifest triton)" == "${TRITON_PIN}" ]] \
             || { echo "ERROR: the Triton cache was recorded with triton $(manifest triton), not the pinned ${TRITON_PIN:-<no pin in requirements/${GPU_TUNED_VARIANT}.txt>}." >&2; exit 1; }
+        TILELANG_PIN="$(sed -nE 's/^tilelang==([^ #]+).*/\1/p' "requirements/${GPU_TUNED_VARIANT}.txt")"
+        TILELANG_RECORDED="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["tilelang"]["version"])' "${TRITON_CACHE_SRC}/manifest.json")"
+        [[ -z "${TILELANG_PIN}" || "${TILELANG_RECORDED}" == "${TILELANG_PIN}" ]] \
+            || { echo "ERROR: the TileLang kernels were recorded with tilelang ${TILELANG_RECORDED}, not the pinned ${TILELANG_PIN}." >&2; exit 1; }
         TRITON_CACHE_DEST="${UNPACKED}/vllm/tuned_triton_cache"
         [[ ! -e "${TRITON_CACHE_DEST}" ]] || { echo "ERROR: vllm/tuned_triton_cache is already in ${BUILT_NAME}." >&2; exit 1; }
         cp -r "${TRITON_CACHE_SRC}" "${TRITON_CACHE_DEST}"
+        echo "OK: DeepGEMM and TileLang kernels shipped with it: $(python3 -c 'import json, sys; m = json.load(open(sys.argv[1])); print(m["deepgemm"]["kernels"], "DeepGEMM,", m["tilelang"]["kernels"], "TileLang, tilelang", m["tilelang"]["version"])' "${TRITON_CACHE_SRC}/manifest.json")"
         TRITON_CACHE_SHIPPED=1
         TRITON_CACHE_STATE="shipped"
         echo "OK: Triton cache shipped: $(find "${TRITON_CACHE_DEST}" -name '*.cubin' | wc -l) kernels, $(du -sh "${TRITON_CACHE_DEST}" | awk '{print $1}'), triton ${TRITON_PIN}, recipes: $(python3 -c 'import json, sys; print(" ".join(r["recipe"] for r in json.load(open(sys.argv[1]))["recipes"]))' "${TRITON_CACHE_SRC}/manifest.json")"
@@ -220,6 +225,10 @@ if [[ "${TRITON_CACHE_SHIPPED}" -eq 1 ]]; then
     sed -i 's/^    TRITON_CACHE_ONLY: bool = False$/    TRITON_CACHE_ONLY: bool = True/' "${FLAGS_PY}"
     grep -q '^    TRITON_CACHE_ONLY: bool = True$' "${FLAGS_PY}" \
         || { echo "ERROR: could not set TRITON_CACHE_ONLY in tuned_flags.py." >&2; exit 1; }
+    # The same recording holds DeepGEMM's and TileLang's kernels (record_triton_cache.py check, above).
+    sed -i 's/^    DEEPGEMM_TILELANG_CACHE_ONLY: bool = False$/    DEEPGEMM_TILELANG_CACHE_ONLY: bool = True/' "${FLAGS_PY}"
+    grep -q '^    DEEPGEMM_TILELANG_CACHE_ONLY: bool = True$' "${FLAGS_PY}" \
+        || { echo "ERROR: could not set DEEPGEMM_TILELANG_CACHE_ONLY in tuned_flags.py." >&2; exit 1; }
 fi
 if [[ "${GPU_TUNED_VARIANT}" == "rtx40" ]]; then
     # Single-GPU consumer card: vLLM's single-rank NCCL groups cost about 3 GiB of 24 GiB with NCCL's default channels.
@@ -227,7 +236,7 @@ if [[ "${GPU_TUNED_VARIANT}" == "rtx40" ]]; then
     grep -q '^    NCCL_SINGLE_RANK_FEW_CHANNELS: bool = True$' "${FLAGS_PY}" \
         || { echo "ERROR: could not set NCCL_SINGLE_RANK_FEW_CHANNELS in tuned_flags.py." >&2; exit 1; }
 fi
-echo "OK: tuned_flags.py written: $(grep -E '^    (CUTEDSL_COMPILE_BLOCKED|FLASH_ATTN_FA2_NATIVE_ONLY|FLASHINFER_DISABLE_JIT|NCCL_SINGLE_RANK_FEW_CHANNELS|TORCH_COMPILE_OFF_BY_DEFAULT|TRITON_CACHE_ONLY):' "${FLAGS_PY}" | sed 's/^ *//' | paste -sd' ' -)"
+echo "OK: tuned_flags.py written: $(grep -E '^    (CUTEDSL_COMPILE_BLOCKED|DEEPGEMM_TILELANG_CACHE_ONLY|FLASH_ATTN_FA2_NATIVE_ONLY|FLASHINFER_DISABLE_JIT|NCCL_SINGLE_RANK_FEW_CHANNELS|TORCH_COMPILE_OFF_BY_DEFAULT|TRITON_CACHE_ONLY):' "${FLAGS_PY}" | sed 's/^ *//' | paste -sd' ' -)"
 
 python3 -m wheel pack "${UNPACKED}" --dest-dir "${GPU_TUNED_DIST_DIR}"
 WHEEL="${GPU_TUNED_DIST_DIR}/${BUILT_NAME}"

@@ -17,6 +17,7 @@ STUB = REPO_ROOT / "vllm" / "ext" / "tuned_flags.py"
 PACKAGE_SH = REPO_ROOT / "tuned" / "package.sh"
 FLAG_NAMES = (
     "CUTEDSL_COMPILE_BLOCKED",
+    "DEEPGEMM_TILELANG_CACHE_ONLY",
     "FLASH_ATTN_FA2_NATIVE_ONLY",
     "FLASHINFER_DISABLE_JIT",
     "NCCL_SINGLE_RANK_FEW_CHANNELS",
@@ -63,6 +64,8 @@ def test_package_sh_gates_triton_only_after_shipping_a_checked_cache() -> None:
     shipped = script.index("    TRITON_CACHE_SHIPPED=1\n")
     gate = script.index('if [[ "${TRITON_CACHE_SHIPPED}" -eq 1 ]]; then')
     assert check < sha < pin < shipped < gate < script.index("TRITON_CACHE_ONLY: bool = True")
+    assert gate < script.index("DEEPGEMM_TILELANG_CACHE_ONLY: bool = True")
+    assert check < script.index('"${TILELANG_RECORDED}" == "${TILELANG_PIN}"') < shipped
     assert "triton_cache=${TRITON_CACHE_STATE}" in script
 
 

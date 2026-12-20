@@ -7,12 +7,20 @@ each model of tuned/triton_cache_recipes/ with the packaged wheel and sending it
   record PYTHON OUT_DIR RECIPE...   serve each recipe with stock Triton (TRITON_CACHE_MANAGER and TRITON_CACHE_DIR set
                                     explicitly, so the wheel's defaults stay out of the way; TRITON_DISABLE_LINE_INFO=1
                                     and TRITON_PTXAS_*PATH = triton's bundled ptxas, as the gated wheel defaults them) into OUT_DIR/recipes/<name>/,
-                                    sending the RECORD matrix. Stops at the first recipe that fails.
+                                    sending the RECORD matrix. DeepGEMM and TileLang record in the same run, into
+                                    OUT_DIR/deepgemm/<name>/ and OUT_DIR/tilelang/<name>/ (DG_JIT_CACHE_DIR,
+                                    TILELANG_CACHE_DIR), compiling with the machine's nvcc. Stops at the first recipe
+                                    that fails.
   merge OUT_DIR BUILT_WHEEL PYTHON  merge OUT_DIR/recipes/* into OUT_DIR/cache/: keep only each kernel's cubin and
                                     metadata (the .source IR holds the recording's paths), list group children by file
                                     name, reduce extern_libs to file names, copy Triton's cuda_utils launcher to
                                     _launchers/ (stripped: its symbol table names the recording's C source), and write manifest.json naming BUILT_WHEEL's sha256 and the triton
-                                    version. Fails if any file still names the recording venv or OUT_DIR.
+                                    version. DeepGEMM's committed kernels go to cache/_deepgemm/cache/ (cubin and
+                                    commit marker; meta.json names the recording's paths), with the recording's
+                                    `nvcc --version` in nvcc_version.txt and tuned/deepgemm_nvcc_stub.py as nvcc;
+                                    TileLang's kernels go to cache/_tilelang/ (its tmp and staging dirs left out,
+                                    the venv prefix dropped from binaries). Fails if any file still names the
+                                    recording venv or OUT_DIR.
   check CACHE_DIR                   structural check, no GPU (package.sh runs it before shipping CACHE_DIR): manifest,
                                     every group's children present, a launcher, no absolute paths.
   verify PYTHON LOG RECIPE...       serve each recipe with the wheel's own defaults (no TRITON_* in the environment, so
@@ -60,6 +68,15 @@ LAUNCHER_DIR = "_launchers"
 LAUNCHER_PREFIX = "cuda_utils."
 KEPT_SUFFIXES = (".cubin", ".json")
 MANIFEST = "manifest.json"
+ENV_PREFIXES = ("TRITON_", "DG_", "TILELANG_")
+# What a blocked build leaves in the server log: Triton's and TileLang's exceptions, the DeepGEMM stub's message.
+BLOCKED_MARKERS = ("TritonBuildBlocked", "TilelangCompileBlocked", "a DeepGEMM kernel would be compiled")
+DEEPGEMM_DIR = "_deepgemm"
+TILELANG_DIR = "_tilelang"
+DG_COMMITTED = ".committed"
+DG_KEPT = (DG_COMMITTED, "kernel.cubin")
+TL_SKIPPED_DIRS = ("tmp", ".staging")
+TL_BINARY_SUFFIXES = (".so", ".cubin")
 
 
 class recipe:
@@ -363,8 +380,8 @@ class triton_cache_tool:
 
     @staticmethod
     def base_env() -> dict[str, str]:
-        """The caller's environment without TRITON_* variables."""
-        return {k: v for k, v in os.environ.items() if not k.startswith("TRITON_")}
+        """The caller's environment without TRITON_*, DG_* or TILELANG_* variables."""
+        return {k: v for k, v in os.environ.items() if not k.startswith(ENV_PREFIXES)}
 
     def record(self, python: Path, out: Path, names: list[str]) -> int:
         for r in self.recipes(names):
@@ -376,6 +393,8 @@ class triton_cache_tool:
             env = self.base_env()
             env.update(TRITON_CACHE_MANAGER="triton.runtime.cache:FileCacheManager", TRITON_CACHE_DIR=str(cache),
                        TRITON_STORE_BINARY_ONLY="1", TRITON_DISABLE_LINE_INFO="1", **self.bundled_ptxas(python))
+            env.update(DG_JIT_CACHE_DIR=str(out / "deepgemm" / r.name),
+                       TILELANG_CACHE_DIR=str(out / "tilelang" / r.name))
             server = served_model(r.serve_command(python, served_model.free_port()), env, out / f"{r.name}.log")
             start = time.time()
             try:
@@ -453,6 +472,10 @@ class triton_cache_tool:
             "recipes": [json.loads((out / f"{d.name}.json").read_text()) for d in recipe_dirs],
             "autotune_conflicts_first_kept": conflicts,
         }
+        manifest["deepgemm"] = self.merge_deepgemm(out, dest)
+        manifest["tilelang"] = self.merge_tilelang(out, dest, python)
+        if manifest["deepgemm"] is None:
+            return 1
         (dest / MANIFEST).write_text(json.dumps(manifest, indent=1) + "\n")
         roots = [str(out.resolve()), self.venv_root(python), str(Path.home())]
         problems = self.find_paths(dest, roots)
@@ -463,6 +486,60 @@ class triton_cache_tool:
         logger.info("merged %d recipes into %s: %d cubins, %d launcher(s), %d autotune conflicts (first kept)",
                     len(recipe_dirs), dest, sum(1 for _ in dest.rglob("*.cubin")), len(launchers), conflicts)
         return self.check(dest)
+
+    def merge_deepgemm(self, out: Path, dest: Path) -> dict | None:
+        """Committed DeepGEMM kernels of every recipe into dest/_deepgemm/cache/, the nvcc stub and its version.
+        None if the recipes were recorded with different nvcc versions (each is part of every key)."""
+        home = dest / DEEPGEMM_DIR
+        (home / "cache").mkdir(parents=True)
+        versions: set[str] = set()
+        kernels = 0
+        for entry in sorted((out / "deepgemm").glob(f"*/cache/*/{DG_COMMITTED}")):
+            entry = entry.parent
+            target = home / "cache" / entry.name
+            versions.add(json.loads((entry / "meta.json").read_text())["compiler_info"]["version"])
+            if target.exists():
+                continue
+            target.mkdir()
+            for name in DG_KEPT:
+                shutil.copyfile(entry / name, target / name)
+            kernels += 1
+        if len(versions) > 1:
+            logger.error("DeepGEMM kernels were recorded with %d nvcc versions; record again with one", len(versions))
+            return None
+        stub = home / "nvcc"
+        shutil.copyfile(self.repo_root / "tuned" / "deepgemm_nvcc_stub.py", stub)
+        stub.chmod(0o755)
+        version = versions.pop() if versions else None
+        if version is not None:
+            (home / "nvcc_version.txt").write_text(version)
+        return {"kernels": kernels, "nvcc_version": version}
+
+    def merge_tilelang(self, out: Path, dest: Path, python: Path) -> dict:
+        """Every recipe's TileLang cache into dest/_tilelang/, without its tmp and staging dirs; binaries lose the
+        recording venv's prefix (nvcc -lineinfo puts include dirs in the embedded cubin's line table)."""
+        home = dest / TILELANG_DIR
+        home.mkdir()
+        kernels = 0
+        for rdir in sorted(p for p in (out / "tilelang").glob("*") if p.is_dir()):
+            for f in sorted(rdir.rglob("*")):
+                rel = f.relative_to(rdir)
+                if not f.is_file() or any(part in TL_SKIPPED_DIRS for part in rel.parts):
+                    continue
+                target = home / rel
+                if target.exists():
+                    continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                data = f.read_bytes()
+                if f.name.endswith(TL_BINARY_SUFFIXES):
+                    data = self.drop_prefix(data, self.venv_root(python))
+                target.write_bytes(data)
+                target.chmod(f.stat().st_mode & 0o777)
+                kernels += f.name == "executable.so"
+        tilelang_version = subprocess.run(
+            [str(python), "-I", "-c", "import importlib.metadata as m; print(m.version('tilelang'))"],
+            capture_output=True, text=True, check=False, cwd="/").stdout.strip()
+        return {"kernels": kernels, "version": tilelang_version or None}
 
     @staticmethod
     def architectures(python: Path, r: recipe, env: dict[str, str]) -> list[str]:
@@ -540,6 +617,7 @@ class triton_cache_tool:
                     problems.append(f"{grp}: child {child} is missing")
         if not groups:
             problems.append("no kernel groups")
+        problems += self.check_deepgemm_tilelang(cache)
         # Paths can only be seen in the JSON files here (cubins are binary; merge searched every file for the
         # recording's own directories).
         for f in cache.rglob("*.json"):
@@ -552,11 +630,34 @@ class triton_cache_tool:
         logger.info("check passed: %s (%d kernel groups)", cache, groups)
         return 0
 
+    @staticmethod
+    def check_deepgemm_tilelang(cache: Path) -> list[str]:
+        """Problems with cache/_deepgemm and cache/_tilelang: every DeepGEMM kernel committed with its cubin, an
+        executable stub and, with kernels, the version it answers; every TileLang kernel complete."""
+        problems = []
+        home = cache / DEEPGEMM_DIR
+        stub = home / "nvcc"
+        if not (stub.is_file() and os.access(stub, os.X_OK)):
+            problems.append(f"no executable {DEEPGEMM_DIR}/nvcc")
+        entries = [p for p in (home / "cache").glob("*") if p.is_dir()]
+        for entry in entries:
+            problems += [f"{entry}: no {name}" for name in DG_KEPT if not (entry / name).is_file()]
+        if entries and not (home / "nvcc_version.txt").is_file():
+            problems.append(f"{DEEPGEMM_DIR}: kernels but no nvcc_version.txt")
+        tl = cache / TILELANG_DIR
+        if not tl.is_dir():
+            problems.append(f"no {TILELANG_DIR}")
+        for so in tl.rglob("executable.so"):
+            problems += [f"{so.parent}: no {name}" for name in ("params.pkl", "device_kernel.cu", "host_kernel.cu")
+                         if not (so.parent / name).is_file()]
+        return problems
+
     def verify(self, python: Path, log: Path, names: list[str]) -> int:
         failed = 0
         gate_used = self.gate_default(python)
         if not gate_used:
-            logger.error("the installed vllm does not default Triton to its shipped cache (TRITON_CACHE_ONLY)")
+            logger.error("the installed vllm does not default Triton, DeepGEMM and TileLang to its shipped kernels "
+                         "(TRITON_CACHE_ONLY, DEEPGEMM_TILELANG_CACHE_ONLY)")
         with open(log, "w") as out:
             for r in self.recipes(names):
                 server_log = log.with_name(f"{log.stem}.{r.name}.server.log")
@@ -569,7 +670,8 @@ class triton_cache_tool:
                     alive = server.alive()
                 finally:
                     server.stop()
-                blocked = server_log.read_text(errors="replace").count("TritonBuildBlocked")
+                text = server_log.read_text(errors="replace")
+                blocked = sum(text.count(m) for m in BLOCKED_MARKERS)
                 # The matrix sends only valid requests, so any failure counts (rejected= names a 400's reason).
                 passed = ready and alive and not blocked and not run.failed and run.ok > 0 and gate_used
                 line = (f"{'PASS' if passed else 'FAIL'} {r.name}: ready={ready} ok={run.ok} failed={run.failed} "
@@ -584,12 +686,16 @@ class triton_cache_tool:
     def gate_default(python: Path) -> bool:
         """True if importing the installed vllm defaults Triton to the shipped cache, gated."""
         probe = ("import os, vllm; print(os.environ.get('TRITON_CACHE_MANAGER', '')); "
-                 "print(os.environ.get('TRITON_CACHE_DIR', ''))")
+                 "print(os.environ.get('TRITON_CACHE_DIR', '')); print(os.environ.get('DG_JIT_NVCC_COMPILER', '')); "
+                 "print(os.environ.get('TILELANG_CACHE_DIR', ''))")
         env = triton_cache_tool.base_env()
         out = subprocess.run([str(python), "-I", "-c", probe], capture_output=True, text=True, env=env, cwd="/")
         lines = out.stdout.split("\n")
-        return (out.returncode == 0 and lines[0] == "vllm.ext.triton_gate:TritonCacheOnlyManager"
-                and lines[1].endswith("/vllm/tuned_triton_cache") and Path(lines[1], MANIFEST).is_file())
+        return (out.returncode == 0 and len(lines) > 3
+                and lines[0] == "vllm.ext.triton_gate:TritonCacheOnlyManager"
+                and lines[1].endswith("/vllm/tuned_triton_cache") and Path(lines[1], MANIFEST).is_file()
+                and lines[2] == str(Path(lines[1], DEEPGEMM_DIR, "nvcc"))
+                and lines[3] == str(Path(lines[1], TILELANG_DIR)))
 
     def main(self, argv: list[str]) -> int:
         if len(argv) < 2:

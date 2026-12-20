@@ -130,3 +130,92 @@ def test_recipe_files_parse() -> None:
     for name in names:
         r = record_triton_cache.recipe(REPO_ROOT / "tuned" / "triton_cache_recipes" / f"{name}.txt")
         assert r.model and r.args
+
+
+class recorded_jit_kernels:
+    """One recipe's DeepGEMM and TileLang kernels, as their caches write them."""
+
+    def __init__(self, out: Path, name: str, venv: Path, nvcc_version: str) -> None:
+        entry = out / "deepgemm" / name / "cache" / "sm120_gemm.0123abcd"
+        entry.mkdir(parents=True)
+        (entry / ".committed").write_bytes(b"")
+        (entry / "kernel.cubin").write_bytes(b"\x7fELFdg")
+        (entry / "kernel.cu").write_text("gemm<128>")
+        (entry / "meta.json").write_text(json.dumps(
+            {"command": f"nvcc --include-path {venv}/deep_gemm/include",
+             "compiler_info": {"path": "/usr/local/cuda/bin/nvcc", "version": nvcc_version}}))
+        (out / "deepgemm" / name / "tmp" / "123-uuid").mkdir(parents=True)
+        tl = out / "tilelang" / name / "0.1.12"
+        kdir = tl / "linux-aarch64" / "kernels" / "KEY"
+        kdir.mkdir(parents=True)
+        for f in ("device_kernel.cu", "host_kernel.cu"):
+            (kdir / f).write_text("// kernel")
+        (kdir / "params.pkl").write_bytes(b"pickle")
+        so = kdir / "executable.so"
+        so.write_bytes(b"\x7fELF\0/tmp/tmpx\0" + f"{venv}/tilelang/src/tl_templates/cuda".encode() + b"\0end")
+        so.chmod(0o755)
+        (tl / "cuda-binaries").mkdir()
+        (tl / "cuda-binaries" / "abc.cubin").write_bytes(b"\x7fELFtl")
+        (tl / "linux-aarch64" / ".staging" / "partial").mkdir(parents=True)
+        (out / "tilelang" / name / "tmp").mkdir()
+        (out / "tilelang" / name / "tmp" / "scratch.cu").write_text("x")
+
+
+def merged_with_jit_kernels(tmp_path: Path, tool: object, versions: tuple[str, str]) -> tuple[int, Path]:
+    out = tmp_path / "rec"
+    venv = tmp_path / "venv"
+    recorded_recipe(out, "a", "KEYA", venv)
+    recorded_jit_kernels(out, "a", venv, versions[0])
+    recorded_jit_kernels(out, "b", venv, versions[1])
+    (out / "deepgemm" / "b" / "cache" / "sm120_gemm.0123abcd").rename(
+        out / "deepgemm" / "b" / "cache" / "sm120_gemm.4567ef01")
+    built = tmp_path / "w.whl"
+    built.write_bytes(b"w")
+    return tool.merge(out, built, venv / "bin" / "python"), out / "cache"
+
+
+def test_merge_ships_deepgemm_and_tilelang_kernels_without_paths(tmp_path: Path, tool: object) -> None:
+    rc, cache = merged_with_jit_kernels(tmp_path, tool, ("nvcc release 13.5\n", "nvcc release 13.5\n"))
+    assert rc == 0
+    dg = cache / "_deepgemm"
+    assert sorted(p.name for p in (dg / "cache").iterdir()) == ["sm120_gemm.0123abcd", "sm120_gemm.4567ef01"]
+    assert sorted(p.name for p in (dg / "cache" / "sm120_gemm.0123abcd").iterdir()) == [".committed", "kernel.cubin"]
+    assert (dg / "nvcc_version.txt").read_text() == "nvcc release 13.5\n"
+    assert (dg / "nvcc").stat().st_mode & 0o111
+    tl = cache / "_tilelang" / "0.1.12"
+    so = tl / "linux-aarch64" / "kernels" / "KEY" / "executable.so"
+    assert b"tilelang/src/tl_templates/cuda" in so.read_bytes()
+    assert so.stat().st_mode & 0o111
+    assert (tl / "cuda-binaries" / "abc.cubin").is_file()
+    assert not (cache / "_tilelang" / "tmp").exists()
+    assert not (tl / "linux-aarch64" / ".staging").exists()
+    manifest = json.loads((cache / "manifest.json").read_text())
+    assert manifest["deepgemm"] == {"kernels": 2, "nvcc_version": "nvcc release 13.5\n"}
+    assert manifest["tilelang"]["kernels"] == 1
+    assert not tool.find_paths(cache, [str(tmp_path)])
+
+
+def test_merge_refuses_deepgemm_kernels_from_two_nvcc_versions(tmp_path: Path, tool: object) -> None:
+    rc, _ = merged_with_jit_kernels(tmp_path, tool, ("nvcc release 13.5\n", "nvcc release 13.4\n"))
+    assert rc == 1
+
+
+def test_check_deepgemm_entry_without_commit_marker_fails(tmp_path: Path, tool: object) -> None:
+    rc, cache = merged_with_jit_kernels(tmp_path, tool, ("v\n", "v\n"))
+    assert rc == 0
+    (cache / "_deepgemm" / "cache" / "sm120_gemm.0123abcd" / ".committed").unlink()
+    assert tool.check(cache) == 1
+
+
+def test_check_incomplete_tilelang_kernel_fails(tmp_path: Path, tool: object) -> None:
+    rc, cache = merged_with_jit_kernels(tmp_path, tool, ("v\n", "v\n"))
+    assert rc == 0
+    next((cache / "_tilelang").rglob("params.pkl")).unlink()
+    assert tool.check(cache) == 1
+
+
+def test_base_env_drops_deepgemm_and_tilelang_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("TRITON_CACHE_DIR", "DG_JIT_CACHE_DIR", "TILELANG_CACHE_DIR"):
+        monkeypatch.setenv(name, "/x")
+    env = record_triton_cache.triton_cache_tool.base_env()
+    assert not {"TRITON_CACHE_DIR", "DG_JIT_CACHE_DIR", "TILELANG_CACHE_DIR"} & set(env)
