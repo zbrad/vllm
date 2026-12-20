@@ -22,6 +22,7 @@ _spec = importlib.util.spec_from_file_location("record_triton_cache", REPO_ROOT 
 record_triton_cache = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(record_triton_cache)
 LAUNCHER = "cuda_utils.cpython-314-aarch64-linux-gnu.so"
+WHEEL = "vllm-0.35.0+gb10.cu134.202612200119-cp314-cp314-linux_aarch64.whl"
 
 
 class recorded_recipe:
@@ -72,7 +73,7 @@ def test_merge_strips_recording_paths_and_passes_check(tmp_path: Path, tool: obj
     venv = tmp_path / "venv"
     recorded_recipe(out, "a", "KEYA", venv)
     recorded_recipe(out, "b", "KEYB", venv)
-    built = tmp_path / "vllm-0-cp314-linux_aarch64.whl"
+    built = tmp_path / WHEEL
     built.write_bytes(b"wheel")
     assert tool.merge(out, built, venv / "bin" / "python") == 0
     cache = out / "cache"
@@ -97,7 +98,7 @@ def test_merge_same_key_different_bytes_keeps_first(tmp_path: Path, tool: object
     out = tmp_path / "rec"
     recorded_recipe(out, "a", "SAME", tmp_path / "venv")
     recorded_recipe(out, "b", "SAME", tmp_path / "venv")
-    built = tmp_path / "w.whl"
+    built = tmp_path / WHEEL
     built.write_bytes(b"w")
     assert tool.merge(out, built, Path(sys.executable)) == 0
     assert (out / "cache" / "SAME" / "k.cubin").read_bytes() == b"\x7fELFa"
@@ -107,7 +108,7 @@ def test_merge_same_key_different_bytes_keeps_first(tmp_path: Path, tool: object
 def test_check_missing_child_fails(tmp_path: Path, tool: object) -> None:
     out = tmp_path / "rec"
     recorded_recipe(out, "a", "KEYA", tmp_path / "venv")
-    built = tmp_path / "w.whl"
+    built = tmp_path / WHEEL
     built.write_bytes(b"w")
     assert tool.merge(out, built, Path(sys.executable)) == 0
     (out / "cache" / "KEYA" / "k.cubin").unlink()
@@ -117,7 +118,7 @@ def test_check_missing_child_fails(tmp_path: Path, tool: object) -> None:
 def test_check_absolute_path_fails(tmp_path: Path, tool: object) -> None:
     out = tmp_path / "rec"
     recorded_recipe(out, "a", "KEYA", tmp_path / "venv")
-    built = tmp_path / "w.whl"
+    built = tmp_path / WHEEL
     built.write_bytes(b"w")
     assert tool.merge(out, built, Path(sys.executable)) == 0
     (out / "cache" / "KEYA" / "k.json").write_text(json.dumps({"extern_libs": [["libdevice", "/abs/libdevice.bc"]]}))
@@ -173,7 +174,7 @@ def merged_with_jit_kernels(tmp_path: Path, tool: object, versions: tuple[str, s
     recorded_jit_kernels(out, "b", venv, versions[1])
     (out / "deepgemm" / "b" / "cache" / "sm120_gemm.0123abcd").rename(
         out / "deepgemm" / "b" / "cache" / "sm120_gemm.4567ef01")
-    built = tmp_path / "vllm-0.35.0+gb10.cu134.202612200119-cp314-cp314-linux_aarch64.whl"
+    built = tmp_path / WHEEL
     built.write_bytes(b"w")
     return tool.merge(out, built, venv / "bin" / "python"), out / "cache"
 
@@ -237,3 +238,15 @@ def test_wheel_nvcc_release_comes_from_the_toolkit_definition(tool: object) -> N
     assert read("vllm-0.35.0+rtx40.cu135.1-cp314-cp314-linux_x86_64.whl") == "13.5"
     assert read("vllm-0.35.0+gb10.cu999.1-cp314-cp314-linux_aarch64.whl") is None
     assert read("w.whl") is None
+
+
+@pytest.mark.parametrize("name", ["w.whl", "vllm-0.35.0+gb10.cu999.1-cp314-cp314-linux_aarch64.whl"])
+def test_merge_fails_before_copying_without_a_known_variant_and_toolkit(
+        tmp_path: Path, tool: object, name: str, caplog: pytest.LogCaptureFixture) -> None:
+    out = tmp_path / "rec"
+    recorded_recipe(out, "a", "KEYA", tmp_path / "venv")
+    built = tmp_path / name
+    built.write_bytes(b"w")
+    assert tool.merge(out, built, Path(sys.executable)) == 1
+    assert not (out / "cache").exists()
+    assert name in caplog.text

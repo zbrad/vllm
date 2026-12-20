@@ -162,8 +162,10 @@ if [[ "${GPU_TUNED_TRITON_CACHE_ONLY:-false}" == "true" ]]; then
             || { echo "ERROR: the Triton cache was recorded with triton $(manifest triton), not the pinned ${TRITON_PIN:-<no pin in requirements/${GPU_TUNED_VARIANT}.txt>}." >&2; exit 1; }
         TILELANG_PIN="$(sed -nE 's/^tilelang==([^ #]+).*/\1/p' "requirements/${GPU_TUNED_VARIANT}.txt")"
         TILELANG_RECORDED="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["tilelang"]["version"])' "${TRITON_CACHE_SRC}/manifest.json")"
-        [[ -z "${TILELANG_PIN}" || "${TILELANG_RECORDED}" == "${TILELANG_PIN}" ]] \
-            || { echo "ERROR: the TileLang kernels were recorded with tilelang ${TILELANG_RECORDED}, not the pinned ${TILELANG_PIN}." >&2; exit 1; }
+        TILELANG_KERNELS="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["tilelang"]["kernels"])' "${TRITON_CACHE_SRC}/manifest.json")"
+        # Shipped TileLang kernels are keyed by the tilelang version, so they need its pin; none recorded needs none.
+        [[ "${TILELANG_KERNELS}" == "0" || ( -n "${TILELANG_PIN}" && "${TILELANG_RECORDED}" == "${TILELANG_PIN}" ) ]] \
+            || { echo "ERROR: ${TILELANG_KERNELS} TileLang kernels were recorded with tilelang ${TILELANG_RECORDED}, but requirements/${GPU_TUNED_VARIANT}.txt pins ${TILELANG_PIN:-no tilelang (a tilelang==X.Y.Z line is required to ship them)}." >&2; exit 1; }
         TRITON_CACHE_DEST="${UNPACKED}/vllm/tuned_triton_cache"
         [[ ! -e "${TRITON_CACHE_DEST}" ]] || { echo "ERROR: vllm/tuned_triton_cache is already in ${BUILT_NAME}." >&2; exit 1; }
         cp -r "${TRITON_CACHE_SRC}" "${TRITON_CACHE_DEST}"

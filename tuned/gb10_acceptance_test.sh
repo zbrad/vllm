@@ -26,6 +26,13 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # The toolkit venv's python (tuned/full_test.sh passes it). -I below keeps the repo root, the cwd, off sys.path,
 # so `from vllm import` loads the installed wheel and not the source tree.
 : "${TUNED_PYTHON:?TUNED_PYTHON must name the toolkit venv python (tuned/full_test.sh sets it)}"
+# The variant picks the strict no-JIT defaults, memory shares and skips below; it is never guessed. tuned/env.sh exports
+# it, and full_test.sh and triton_cache.sh source env.sh before running this script.
+if [[ -z "${GPU_TUNED_VARIANT:-}" ]]; then
+  echo "ERROR: gb10_acceptance_test.sh: GPU_TUNED_VARIANT is not set. Run it through tuned/full_test.sh <variant> or" \
+       "tuned/triton_cache.sh verify <variant>, or source tuned/env.sh <variant> (with CUDA_TAG set) first." >&2
+  exit 2
+fi
 
 # flashinfer checks both truthily (flashinfer/jit/core.py, jit/cubin_loader.py). gb10:
 # default both to 1 unless set; an explicit empty value (JIT allowed) is kept. Set here
@@ -33,7 +40,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # still False. Other variants: FLASHINFER_DISABLE_JIT is exported EMPTY rather than
 # unset, since an explicit empty value wins over the wheel's setdefault
 # (vllm/env_override.py) the same way.
-if [[ "${GPU_TUNED_VARIANT:-gb10}" == "gb10" ]]; then
+if [[ "${GPU_TUNED_VARIANT}" == "gb10" ]]; then
   export FLASHINFER_DISABLE_JIT="${FLASHINFER_DISABLE_JIT-1}"
   export FLASHINFER_NO_DOWNLOAD="${FLASHINFER_NO_DOWNLOAD-1}"
 else
@@ -120,7 +127,7 @@ export VLLM_FLASH_ATTN_NO_PTX="${VLLM_FLASH_ATTN_NO_PTX-1}"
 #     Windows desktop, which shares the GPU under WSL2 (0.5 GiB in use at idle).
 #   - max_num_seqs=64: the NVFP4 NemotronH stand-in has 129 Mamba cache blocks at that share, and each decoding
 #     sequence needs one, so vLLM's default of 256 refuses to start.
-if [[ "${GPU_TUNED_VARIANT:-}" == "rtx40" ]]; then
+if [[ "${GPU_TUNED_VARIANT}" == "rtx40" ]]; then
   export NCCL_MAX_NCHANNELS="${NCCL_MAX_NCHANNELS:-2}"
   ACCEPT_GPU_MEM_UTIL="${ACCEPT_GPU_MEM_UTIL:-0.90}"
   ACCEPT_MAX_NUM_SEQS="${ACCEPT_MAX_NUM_SEQS:-64}"
@@ -130,7 +137,7 @@ ACCEPT_GPU_MEM_UTIL="${ACCEPT_GPU_MEM_UTIL:-0.30}"
 ACCEPT_MAX_NUM_SEQS="${ACCEPT_MAX_NUM_SEQS:-}"
 # torchvision is a gb10 dependency only (requirements/gb10.txt); elsewhere the Qwen2-VL stand-in cannot import.
 QWEN2_VL_SKIP="deps-gap-torchvision"
-[[ "${GPU_TUNED_VARIANT:-gb10}" == "gb10" ]] && QWEN2_VL_SKIP=""
+[[ "${GPU_TUNED_VARIANT}" == "gb10" ]] && QWEN2_VL_SKIP=""
 
 MODELS=(
   "nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16::::NemotronH (dense, stand-in for Nemotron-3-Super-120B)"

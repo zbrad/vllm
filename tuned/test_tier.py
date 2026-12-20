@@ -1,6 +1,10 @@
 """Tiered tests of an installed, shipped tuned wheel: the tuned tests, then the gated VERIFY matrix on a tier's recipes.
 
-  CUDA_TAG=cu134 python3 tuned/test_tier.py under5      # also under10, under20, big; --list prints them
+  CUDA_TAG=cu134 python3 tuned/test_tier.py gb10 under5      # also under10, under20, big; --list prints them
+
+The variant and CUDA_TAG (or CUDA_VER) are required. The script runs itself again under bash after
+`source tuned/env.sh <variant>`, so the tests see the build's CUDA_HOME and PATH, as every tuned test does (README,
+"Rules for test scripts"); env.sh fails at once on an unknown variant, toolkit or install.
 
 The tiers are cumulative. Each serves its recipes with the installed wheel's own defaults (Triton, DeepGEMM and
 TileLang from the shipped kernels, gated) through tuned/record_triton_cache.py verify, so any kernel the wheel does
@@ -21,9 +25,10 @@ startup and warmup are not traced):
   why big keeps all 60.
 """
 
+from importlib.util import module_from_spec, spec_from_file_location
 from json import dumps
 from logging import INFO, basicConfig, getLogger
-from os import environ
+from os import environ, execvp
 from pathlib import Path
 from subprocess import run
 from sys import argv, exit
@@ -33,6 +38,8 @@ logger = getLogger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SHORT_RANDOM_BURSTS = 25
+# Set for the second run, inside env.sh's environment, so the script does not run itself a third time.
+ENV_LOADED = "TUNED_TEST_TIER_ENV_LOADED"
 
 
 class test_tier:
@@ -74,8 +81,17 @@ class test_tier:
 
     @classmethod
     def run_tier(cls, tier: str, python: Path, out_dir: Path) -> int:
-        """Tuned tests, then verify; a step's failure stops the tier. Writes out_dir/<tier>-<UTC>.log."""
+        """Tuned tests, then verify; a step's failure stops the tier. Writes out_dir/<tier>-<UTC>.log. Refused at
+        once if the installed wheel does not default to its shipped kernels, gated (verify would fail it anyway)."""
         names = cls.recipes(tier)
+        spec = spec_from_file_location("record_triton_cache", REPO_ROOT / "tuned" / "record_triton_cache.py")
+        record = module_from_spec(spec)
+        spec.loader.exec_module(record)
+        if not record.triton_cache_tool.gate_default(python):
+            logger.error("the vllm installed in %s does not default Triton, DeepGEMM and TileLang to shipped kernels "
+                         "(TRITON_CACHE_ONLY, DEEPGEMM_TILELANG_CACHE_ONLY): install the shipped package first "
+                         "(tuned/triton_cache.sh verify <variant> does)", python)
+            return 1
         out_dir.mkdir(parents=True, exist_ok=True)
         log = out_dir / f"{tier}-{strftime('%Y%m%dT%H%M%SZ', gmtime())}.log"
         steps = [
@@ -101,15 +117,32 @@ class test_tier:
             for tier in cls.ORDER:
                 print(f"{tier}: {cls.random_bursts(tier)} random bursts: {' '.join(cls.recipes(tier))}")
             return 0
-        if len(args) != 1 or args[0] not in cls.ORDER:
-            print(__doc__)
+        devices = sorted(p.stem for p in (REPO_ROOT / "tuned" / "common-data" / "devices").glob("*.conf"))
+        if len(args) != 2 or args[0] not in devices or args[1] not in cls.ORDER:
+            logger.error("usage: CUDA_TAG=<toolkit> python3 tuned/test_tier.py <variant> <tier>; got %r. Both are "
+                         "required: variant one of %s, tier one of %s", args, " ".join(devices), " ".join(cls.ORDER))
             return 2
-        tag = environ.get("CUDA_TAG")
-        if not tag:
-            logger.error("set CUDA_TAG (for example cu134): the tier runs that toolkit's build venv")
+        variant, tier = args
+        defined = sorted(p.stem for p in (REPO_ROOT / "tuned" / "common-data" / "toolkits").glob("cu*.env"))
+        if not environ.get("CUDA_TAG") and not environ.get("CUDA_VER"):
+            logger.error("CUDA_TAG (or CUDA_VER) is required and never defaulted: name one of %s, for example "
+                         "CUDA_TAG=cu134 python3 tuned/test_tier.py %s %s", " ".join(defined), variant, tier)
             return 2
+        if environ.get(ENV_LOADED) != variant:
+            # env.sh is bash; it exports GPU_TUNED_VARIANT, CUDA_TAG, CUDA_HOME and PATH, then this file runs again.
+            script = 'source tuned/env.sh "$1" || exit 1; export {0}="$1"; exec python3 tuned/test_tier.py "$1" "$2"'
+            execvp("bash", ["bash", "-c", script.format(ENV_LOADED), "test_tier", variant, tier])
+        if environ.get("GPU_TUNED_VARIANT") != variant or not environ.get("CUDA_HOME"):
+            logger.error("tuned/env.sh %s did not set GPU_TUNED_VARIANT and CUDA_HOME", variant)
+            return 2
+        tag = environ["CUDA_TAG"]
         build = REPO_ROOT / "tuned" / "build" / tag
-        return cls.run_tier(args[0], build / "venv" / "bin" / "python", build / "tiers")
+        python = build / "venv" / "bin" / "python"
+        if not python.is_file():
+            logger.error("%s not found: no %s build venv. Build and package first (CUDA_TAG=%s bash tuned/build.sh "
+                         "<variant>, then the release chain through tuned/triton_cache.sh verify)", python, tag, tag)
+            return 2
+        return cls.run_tier(tier, python, build / "tiers")
 
 
 if __name__ == "__main__":

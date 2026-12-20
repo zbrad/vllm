@@ -430,6 +430,10 @@ class triton_cache_tool:
         if dest.exists():
             logger.error("%s exists; merge into a fresh directory", dest)
             return 1
+        # Before anything is copied: the toolkit the DeepGEMM kernels must have been compiled with.
+        release = self.wheel_nvcc_release(built_wheel.name)
+        if release is None:
+            return 1
         recipe_dirs = sorted(p for p in (out / "recipes").iterdir() if p.is_dir())
         if not recipe_dirs:
             logger.error("nothing recorded under %s", out / "recipes")
@@ -478,9 +482,9 @@ class triton_cache_tool:
             "recipes": [json.loads((out / f"{d.name}.json").read_text()) for d in recipe_dirs],
             "autotune_conflicts_first_kept": conflicts,
         }
-        manifest["deepgemm"] = self.merge_deepgemm(out, dest, built_wheel.name)
+        manifest["deepgemm"] = self.merge_deepgemm(out, dest, release, built_wheel.name)
         manifest["tilelang"] = self.merge_tilelang(out, dest, python)
-        if manifest["deepgemm"] is None:
+        if manifest["deepgemm"] is None or manifest["tilelang"] is None:
             return 1
         (dest / MANIFEST).write_text(json.dumps(manifest, indent=1) + "\n")
         roots = [str(out.resolve()), self.venv_root(python), str(Path.home())]
@@ -496,9 +500,12 @@ class triton_cache_tool:
     def wheel_nvcc_release(self, wheel_name: str) -> str | None:
         """TOOLKIT_NVCC_RELEASE of the toolkit a tuned wheel's label names ("+gb10.cu134." -> toolkits/cu134.env,
         with toolkits/gb10-cu134.env on top), as gpu_tuned_verify_toolkit checks the build's nvcc. None if the name
-        carries no variant and toolkit, or no toolkit file defines it."""
+        carries no variant and toolkit, or no toolkit file defines it (logged: both are required for a tuned wheel)."""
         match = re.search(r"\+([a-z0-9_-]+)\.(cu\d+)\.", wheel_name)
         if match is None:
+            logger.error("%s carries no +<variant>.cu<NNN>. label (for example +gb10.cu134.202612200119): the variant "
+                         "and CUDA toolkit are required to check the DeepGEMM kernels; merge the wheel tuned/build.sh "
+                         "made", wheel_name)
             return None
         common_py = str(self.repo_root / "tuned" / "common-py")
         if common_py not in sys.path:
@@ -508,11 +515,12 @@ class triton_cache_tool:
         try:
             values = ToolkitSpec.read(self.repo_root / "tuned" / "common-data", match.group(1), match.group(2))
         except ValueError as err:
-            logger.error("%s", err)
+            logger.error("%s names variant %s and toolkit %s, which tuned/common-data does not define: %s",
+                         wheel_name, match.group(1), match.group(2), err)
             return None
         return values["TOOLKIT_NVCC_RELEASE"]
 
-    def merge_deepgemm(self, out: Path, dest: Path, wheel_name: str) -> dict | None:
+    def merge_deepgemm(self, out: Path, dest: Path, release: str, wheel_name: str) -> dict | None:
         """Committed DeepGEMM kernels of every recipe into dest/_deepgemm/cache/, the nvcc stub and its version.
         None if the recipes were recorded with different nvcc versions (each is part of every key), or with an nvcc
         of another release than the TOOLKIT_NVCC_RELEASE of the toolkit the wheel's label names: a recording run
@@ -534,11 +542,11 @@ class triton_cache_tool:
         if len(versions) > 1:
             logger.error("DeepGEMM kernels were recorded with %d nvcc versions; record again with one", len(versions))
             return None
-        # None when the label names no toolkit tuned/common-data defines: that fails too.
-        release = self.wheel_nvcc_release(wheel_name)
-        if versions and (release is None or f"release {release}," not in next(iter(versions))):
-            logger.error("DeepGEMM kernels were recorded with %r, not the CUDA %s toolkit of %s; record again with "
-                         "tuned/env.sh's CUDA_HOME", next(iter(versions)).strip().splitlines()[-2:], release, wheel_name)
+        if versions and f"release {release}," not in next(iter(versions)):
+            recorded = next(iter(versions)).strip().splitlines()[-2:]
+            logger.error("DeepGEMM kernels were recorded with %r, not the CUDA %s toolkit of %s "
+                         "(TOOLKIT_NVCC_RELEASE); record again through tuned/triton_cache.sh, which loads "
+                         "tuned/env.sh", recorded, release, wheel_name)
             return None
         stub = home / "nvcc"
         shutil.copyfile(self.repo_root / "tuned" / "deepgemm_nvcc_stub.py", stub)
@@ -548,7 +556,7 @@ class triton_cache_tool:
             (home / "nvcc_version.txt").write_text(version)
         return {"kernels": kernels, "nvcc_version": version}
 
-    def merge_tilelang(self, out: Path, dest: Path, python: Path) -> dict:
+    def merge_tilelang(self, out: Path, dest: Path, python: Path) -> dict | None:
         """Every recipe's TileLang cache into dest/_tilelang/, without its tmp and staging dirs; binaries lose the
         recording venv's prefix (nvcc -lineinfo puts include dirs in the embedded cubin's line table)."""
         home = dest / TILELANG_DIR
@@ -572,6 +580,10 @@ class triton_cache_tool:
         tilelang_version = subprocess.run(
             [str(python), "-I", "-c", "import importlib.metadata as m; print(m.version('tilelang'))"],
             capture_output=True, text=True, check=False, cwd="/").stdout.strip()
+        if kernels and not tilelang_version:
+            logger.error("%d TileLang kernels recorded, but %s cannot report its tilelang version; it is part of "
+                         "every TileLang cache key and package.sh checks it against the pin", kernels, python)
+            return None
         return {"kernels": kernels, "version": tilelang_version or None}
 
     @staticmethod
