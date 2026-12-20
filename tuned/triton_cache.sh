@@ -13,7 +13,8 @@
 #   merges them into tuned/build/<cuda-tag>/triton_cache/cache/, which the next package.sh ships. Starts from an empty
 #   triton_cache/ (an earlier recording is moved aside to triton_cache.<UTC time>).
 # verify: installs the packaged wheel (triton_cache=shipped) the same way and serves every recipe it shipped with the
-#   wheel's own defaults, gated, sending other requests than the recording. Then it runs
+#   wheel's own defaults, gated, sending other requests than the recording: smallest tier first (tuned/test_tier.py
+#   --order: under5's recipes, then under10's, under20's, the rest), stopping at the first failure. Then it runs
 #   tuned/gb10_acceptance_test.sh against the same installed wheel, also gated: full_test.sh runs it on the unstamped
 #   wheel, where the gate is off, which is how 0.34.1.dev241 shipped without its acceptance settings recorded. Writes
 #   tuned/releases/TRITON_VERIFY_RESULTS_<variant>.log; release.sh requires both parts passing for this wheel.
@@ -84,6 +85,10 @@ verify)
 import json, pathlib, vllm
 manifest = pathlib.Path(vllm.__file__).parent / "tuned_triton_cache" / "manifest.json"
 print("\n".join(r["recipe"] for r in json.loads(manifest.read_text())["recipes"]))')
+    [[ ${#RECIPES[@]} -gt 0 && -n "${RECIPES[0]}" ]] \
+        || { echo "ERROR: the installed wheel's tuned_triton_cache/manifest.json names no recipes." >&2; exit 1; }
+    ORDERED="$(python3 "${REPO_ROOT}/tuned/test_tier.py" --order "${RECIPES[@]}")" || exit 1
+    mapfile -t RECIPES <<< "${ORDERED}"
     VERIFY_DIR="${GPU_TUNED_BUILD_ROOT}/triton_verify"
     rm -f "${VERIFY_DIR}"/results*
     mkdir -p "${VERIFY_DIR}"

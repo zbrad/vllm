@@ -134,3 +134,12 @@ def test_verify_refuses_an_ungated_wheel_before_serving_unless_asked(
     assert log.read_text().startswith(f"SKIP {names[0]}: not run, the installed wheel is not gated")
     assert fake_serving.verify(Path("python"), log, names, 1, gated=False) == 0
     assert log.read_text().startswith(f"PASS {names[0]}:")
+
+
+def test_release_stages_run_the_tiers() -> None:
+    full_test = (REPO_ROOT / "tuned" / "full_test.sh").read_text()
+    assert "test_tier.py\" --recipes under5" in full_test
+    assert f"verify --ungated --random-bursts {tool.SHORT_RANDOM_BURSTS} " in full_test
+    # under5 runs after tuned/tests and before the acceptance stand-ins.
+    assert full_test.index("-m pytest") < full_test.index("--ungated") < full_test.index("bash tuned/gb10_acceptance")
+    assert "test_tier.py\" --order" in (REPO_ROOT / "tuned" / "triton_cache.sh").read_text()

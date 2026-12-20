@@ -84,15 +84,19 @@ code and a single target architecture before stamping.
 ## Test scope (recorded decision, G3)
 
 `full_test.sh` runs: the gates (wheel label, build commit, the extensions load from the wheel, toolkit
-libraries resolve, single-arch); the import check that `build.sh` used to run at its end; the stand-in
+libraries resolve, single-arch); the import check that `build.sh` used to run at its end; `python -m pytest
+tuned/tests`; tier under5, ungated (the two tiny random models with the VERIFY matrix); and the stand-in
 acceptance test `tuned/gb10_acceptance_test.sh` (small models for NemotronH and DeepSeek-V4, load and generate,
-needs a Hugging Face download); and `python -m pytest tuned/tests`. The log ends with
+needs a Hugging Face download), in that order. A failure in `tuned/tests` skips under5 and acceptance, and an under5
+failure skips acceptance. The log ends with
 `=== Full test suite summary: acceptance + tuned tests passed ===` only when all of these pass. It names what
 it skips in its header: upstream's `tests/` suite is not run.
 
 Tiered tests of the installed shipped wheel: `CUDA_TAG=cu134 python3 tuned/test_tier.py gb10 under5` (also `under10`,
 `under20`, `big`; `--list` names their recipes). Each runs `tuned/tests` and then the gated VERIFY matrix on its
-recipes. The release chain is unchanged.
+recipes. The release chain runs the same tiers smallest first and stops at the first failure: `full_test.sh` serves
+under5 ungated after `tuned/tests` and before the acceptance stand-ins (the wheel ships no kernels yet), and
+`triton_cache.sh verify` serves every shipped recipe gated in tier order with all 60 random bursts (big).
 
 ### Rules for test scripts
 

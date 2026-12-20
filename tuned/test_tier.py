@@ -9,7 +9,8 @@ The variant and CUDA_TAG (or CUDA_VER) are required. The script runs itself agai
 The tiers are cumulative. Each serves its recipes with the installed wheel's own defaults (Triton, DeepGEMM and
 TileLang from the shipped kernels, gated) through tuned/record_triton_cache.py verify, so any kernel the wheel does
 not ship fails the tier. Install the shipped package first (tuned/triton_cache.sh verify does). The release chain
-(record, triton_cache.sh verify with acceptance, smoke_test.sh) is unchanged; "big" is its verify step.
+runs the tiers smallest first, stopping at the first failure: full_test.sh serves under5 ungated before packaging
+(--recipes under5), and triton_cache.sh verify serves every shipped recipe in tier order (--order), which is "big".
 
 How the tiers were chosen (kernel trace of all 11 recipes, 2026-12-19, one torch-profiler window per VERIFY burst;
 startup and warmup are not traced):
