@@ -90,6 +90,26 @@ needs a Hugging Face download); and `python -m pytest tuned/tests`. The log ends
 `=== Full test suite summary: acceptance + tuned tests passed ===` only when all of these pass. It names what
 it skips in its header: upstream's `tests/` suite is not run.
 
+Tiered tests of the installed shipped wheel: `CUDA_TAG=cu134 python3 tuned/test_tier.py gb10 under5` (also `under10`,
+`under20`, `big`; `--list` names their recipes). Each runs `tuned/tests` and then the gated VERIFY matrix on its
+recipes. The release chain is unchanged.
+
+### Rules for test scripts
+
+- **Load the build's toolkit.** A test, probe or recording script that serves or imports the tuned wheel runs
+  through a script that sources `tuned/env.sh` (`full_test.sh`, `smoke_test.sh`, `triton_cache.sh`; `test_tier.py`
+  runs itself again under it), or sources it itself: `CUDA_TAG=cu134 source tuned/env.sh gb10`. env.sh sets `CUDA_HOME` and puts
+  its `bin/` first on `PATH`. Without it, tools that find nvcc or ptxas on their own (DeepGEMM, TileLang,
+  FlashInfer's JIT, Triton's ptxas lookup) take `/usr/local/cuda` or whatever `PATH` holds, which can be another
+  toolkit. A test of the cu134 wheel then quietly compiled 13.5 DeepGEMM kernels. Where sourcing it is not
+  possible, set `CUDA_HOME` and `PATH` to the toolkit's directory (`TOOLKIT_CUDA_HOME` in
+  `common-data/toolkits/<tag>.env`) and say so in the script.
+- **Fail fast on missing required values.** The variant and the toolkit (`CUDA_TAG` or `CUDA_VER`) are required by
+  every build and test script and are never defaulted or guessed. A script checks them, and any other value it
+  cannot work without, before it does any work, and the error names what is missing and how to supply it.
+  Checks go as early as they can: `record_triton_cache.py merge` checks the wheel's variant and toolkit before it
+  copies anything, and `test_tier.py` checks the installed wheel's gate before the tests run.
+
 ## Deviations and open items
 
 - **Test and smoke venv (G2 exception).** The test and smoke steps use the toolkit's build venv, which holds the
