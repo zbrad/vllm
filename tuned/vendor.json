@@ -1,10 +1,10 @@
 {
   "source": "zbrad/tuned-common",
   "tool": "tools/vendor.py",
-  "commit": "857029a979a5e8dc98befbe57a35f67745fc48a1",
+  "commit": "c105ecca1e43fc64aeddcb90cb31dd5659604e67",
   "last_run": {
-    "target": "857029a979a5e8dc98befbe57a35f67745fc48a1",
-    "base": "a0da67e5f891cfe8976ed74a1bbe075769ebcea6",
+    "target": "c105ecca1e43fc64aeddcb90cb31dd5659604e67",
+    "base": "857029a979a5e8dc98befbe57a35f67745fc48a1",
     "result": "ok",
     "message": "",
     "files": [
@@ -116,14 +116,14 @@
       {
         "dest": "tuned/common-py/tuned_common/build_target.py",
         "source": "python/tuned_common/build_target.py",
-        "outcome": "updated",
+        "outcome": "unchanged",
         "sha256": "b1cf93f1431e388a01fffde2219a3f9ab2e12bc58879a3d46b3a48c8eeae5fae",
         "note": ""
       },
       {
         "dest": "tuned/common-py/tuned_common/build_tree.py",
         "source": "python/tuned_common/build_tree.py",
-        "outcome": "updated",
+        "outcome": "unchanged",
         "sha256": "56b9d3c867d2f72a31e6ee41de04d5ef5b54b6caf25bee3d8715187bedd129e8",
         "note": ""
       },
@@ -151,7 +151,7 @@
       {
         "dest": "tuned/common-py/tuned_common/commit_info.py",
         "source": "python/tuned_common/commit_info.py",
-        "outcome": "updated",
+        "outcome": "unchanged",
         "sha256": "c2f851b3ec05ddc46cb420bd43f70a6bacec591f3aa4bad3b2c63bf2c709b390",
         "note": ""
       },
@@ -165,7 +165,7 @@
       {
         "dest": "tuned/common-py/tuned_common/date_label.py",
         "source": "python/tuned_common/date_label.py",
-        "outcome": "updated",
+        "outcome": "unchanged",
         "sha256": "f2184e1d21e984f6c9e0f9fc2803c6d57a30bdc727b018e462e0b3b5958ada3f",
         "note": ""
       },
@@ -179,56 +179,56 @@
       {
         "dest": "tuned/common-py/tuned_common/device_spec.py",
         "source": "python/tuned_common/device_spec.py",
-        "outcome": "updated",
+        "outcome": "unchanged",
         "sha256": "c10098bef095fc46056431be02bd9ee28bfcc5d520534705314b948f8f75100f",
         "note": ""
       },
       {
         "dest": "tuned/common-py/tuned_common/env_file.py",
         "source": "python/tuned_common/env_file.py",
-        "outcome": "updated",
+        "outcome": "unchanged",
         "sha256": "7c62105dbba1fd5787f585b49a660d10f46ba967dcd477eba2c54134b4fe5b69",
         "note": ""
       },
       {
         "dest": "tuned/common-py/tuned_common/fork_repo.py",
         "source": "python/tuned_common/fork_repo.py",
-        "outcome": "updated",
+        "outcome": "unchanged",
         "sha256": "c6b18baad13bbf1f111e3989298fd10d16ced3692a7826bc86e34c621e7fc3eb",
         "note": ""
       },
       {
         "dest": "tuned/common-py/tuned_common/gh_cli.py",
         "source": "python/tuned_common/gh_cli.py",
-        "outcome": "updated",
+        "outcome": "unchanged",
         "sha256": "25b191d0f8b8da3add325dda45e249c3661ed25ea188620717c8461980eb9bba",
         "note": ""
       },
       {
         "dest": "tuned/common-py/tuned_common/git_fields.py",
         "source": "python/tuned_common/git_fields.py",
-        "outcome": "updated",
+        "outcome": "unchanged",
         "sha256": "fab56867cff827b091156b8e91b936c086aa0e4ee0015dd82949212f30f3eba6",
         "note": ""
       },
       {
         "dest": "tuned/common-py/tuned_common/git_repo.py",
         "source": "python/tuned_common/git_repo.py",
-        "outcome": "updated",
+        "outcome": "unchanged",
         "sha256": "0d55bbab5589843b6bf45ce1d2c897cb6f9730a87fffcb7a69a0bb1917f60a0f",
         "note": ""
       },
       {
         "dest": "tuned/common-py/tuned_common/github_remote.py",
         "source": "python/tuned_common/github_remote.py",
-        "outcome": "updated",
+        "outcome": "unchanged",
         "sha256": "dcfabaa7a756cf52a41139750877e83f2d5d1fd7ebe41863558427daef76d0cf",
         "note": ""
       },
       {
         "dest": "tuned/common-py/tuned_common/host_platform.py",
         "source": "python/tuned_common/host_platform.py",
-        "outcome": "updated",
+        "outcome": "unchanged",
         "sha256": "adc92a9efc4f81a0ea3cc33ebb862ae1cfd2ecc33c63db5be3759e401dc4db9f",
         "note": ""
       },
@@ -291,14 +291,14 @@
       {
         "dest": "tuned/common-py/tuned_common/release_gates.py",
         "source": "python/tuned_common/release_gates.py",
-        "outcome": "unchanged",
-        "sha256": "203acee11b54d9e31b81136dbbc584c77d36bbd8baf9a21958fb75176e479ce1",
+        "outcome": "updated",
+        "sha256": "391272887e31ffadd1025e72902147512bd6190bf005e21110f0284dafeb34ef",
         "note": ""
       },
       {
         "dest": "tuned/common-py/tuned_common/release_label.py",
         "source": "python/tuned_common/release_label.py",
-        "outcome": "updated",
+        "outcome": "unchanged",
         "sha256": "187a762823513a170211dd39a665b22c1c3ec4913ddacbbc31348a5b1e162eec",
         "note": ""
       },
@@ -326,7 +326,7 @@
       {
         "dest": "tuned/common-py/tuned_common/shell_commands.py",
         "source": "python/tuned_common/shell_commands.py",
-        "outcome": "updated",
+        "outcome": "unchanged",
         "sha256": "0f8e974a43febfac24cfc2fccf7cf0a1f04575e522b5a83a77f8b764c459c116",
         "note": ""
       },
@@ -354,7 +354,7 @@
       {
         "dest": "tuned/common-py/tuned_common/toolkit_spec.py",
         "source": "python/tuned_common/toolkit_spec.py",
-        "outcome": "updated",
+        "outcome": "unchanged",
         "sha256": "3582909c266f07e850721926c23001e72ebbbe4fb1874c7d639835b32d7c9172",
         "note": ""
       },
@@ -375,7 +375,7 @@
       {
         "dest": "tuned/common-py/tuned_common/zbrad_venv_check.py",
         "source": "python/tuned_common/zbrad_venv_check.py",
-        "outcome": "added",
+        "outcome": "unchanged",
         "sha256": "082d6dc05265a19a6c3d90d74bdb12517b8f1345f80486d5439f5804254f2e2f",
         "note": ""
       },
@@ -383,7 +383,7 @@
         "dest": "tuned/common.sh",
         "source": "tuned-common.sh",
         "outcome": "updated",
-        "sha256": "dd578b8047c91d0e2764783979eaa57e4f47e984576ce1e788e2d775c0f33bb8",
+        "sha256": "4c3be059b6d72eafa1aa1ce2682e47fd5067ab168bba6efb9ba68ad553009430",
         "note": ""
       }
     ]
