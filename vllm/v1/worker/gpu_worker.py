@@ -678,6 +678,10 @@ class Worker(WorkerBase):
             from vllm.ext.cutedsl_gate import CutedslGate
 
             CutedslGate.install()
+        if TunedFlags.DEEPGEMM_TILELANG_CACHE_ONLY:
+            from vllm.ext.tilelang_gate import TilelangGate
+
+            TilelangGate.install()
         with (
             self._maybe_get_memory_pool_context(tag="weights"),
             set_current_vllm_config(self.vllm_config),

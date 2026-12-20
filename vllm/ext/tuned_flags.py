@@ -56,3 +56,13 @@ class TunedFlags:
     # vllm/env_override.py, so an explicit TRITON_CACHE_DIR or
     # TRITON_CACHE_MANAGER still wins; setting both is how a cache is recorded.
     TRITON_CACHE_ONLY: bool = False
+
+    # DeepGEMM and TileLang run kernels only from those shipped beside the Triton
+    # cache (vllm/tuned_triton_cache/_deepgemm and _tilelang, recorded in the same
+    # runs): neither compiles at run time. DG_JIT_CACHE_DIR names an empty
+    # per-process root, then the shipped one, and DG_JIT_NVCC_COMPILER names the
+    # shipped stub, which answers `--version` with the recording's nvcc (part of
+    # every DeepGEMM cache key) and refuses any compile; the worker installs
+    # vllm/ext/tilelang_gate.py. Applied with setdefault in vllm/env_override.py, so
+    # explicit values still win; setting them is how the kernels are recorded.
+    DEEPGEMM_TILELANG_CACHE_ONLY: bool = False

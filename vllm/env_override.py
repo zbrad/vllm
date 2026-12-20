@@ -3,6 +3,7 @@
 # ruff: noqa: E402
 import importlib.util
 import os
+import tempfile
 
 
 def _get_torch_root():
@@ -368,3 +369,25 @@ if _TunedFlags.TRITON_CACHE_ONLY:
         os.environ.setdefault(
             "TRITON_PTXAS_BLACKWELL_PATH", os.path.join(_triton_bin, "ptxas-blackwell")
         )
+
+if _TunedFlags.DEEPGEMM_TILELANG_CACHE_ONLY:
+    _shipped = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "tuned_triton_cache"
+    )
+    # DeepGEMM's first root is the writable one: a miss makes its build directory
+    # there before the stub nvcc refuses the compile. A per-process path, created
+    # only on a miss, so no earlier run's kernels can stand in for shipped ones.
+    os.environ.setdefault(
+        "DG_JIT_CACHE_DIR",
+        os.path.join(tempfile.gettempdir(), f"vllm-deepgemm-blocked-{os.getpid()}")
+        + ":"
+        + os.path.join(_shipped, "_deepgemm"),
+    )
+    os.environ.setdefault(
+        "DG_JIT_NVCC_COMPILER", os.path.join(_shipped, "_deepgemm", "nvcc")
+    )
+    os.environ.setdefault("TILELANG_CACHE_DIR", os.path.join(_shipped, "_tilelang"))
+    os.environ.setdefault(
+        "TILELANG_TMP_DIR",
+        os.path.join(tempfile.gettempdir(), f"vllm-tilelang-tmp-{os.getuid()}"),
+    )
