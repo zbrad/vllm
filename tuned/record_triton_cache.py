@@ -23,7 +23,7 @@ each model of tuned/triton_cache_recipes/ with the packaged wheel and sending it
                                     recording venv or OUT_DIR.
   check CACHE_DIR                   structural check, no GPU (package.sh runs it before shipping CACHE_DIR): manifest,
                                     every group's children present, a launcher, no absolute paths.
-  verify [--random-bursts N] PYTHON LOG RECIPE...
+  verify [--random-bursts N] [--ungated] PYTHON LOG RECIPE...
                                     serve each recipe with the wheel's own defaults (no TRITON_* in the environment, so
                                     an installed TRITON_CACHE_ONLY wheel uses its shipped cache, gated) and send the
                                     VERIFY matrix: other seeds and values than RECORD. Any blocked build, failed
@@ -697,14 +697,21 @@ class triton_cache_tool:
                          if not (so.parent / name).is_file()]
         return problems
 
-    def verify(self, python: Path, log: Path, names: list[str], random_bursts: int = VERIFY_RANDOM_BURSTS) -> int:
-        failed = 0
+    def verify(self, python: Path, log: Path, names: list[str], random_bursts: int = VERIFY_RANDOM_BURSTS,
+               gated: bool = True) -> int:
+        """Serve each recipe in order with the VERIFY matrix and stop at the first failure (the rest are written as
+        SKIP lines). gated: the installed wheel must default to its shipped kernels, gated; False for a wheel that
+        ships none (full_test.sh, before packaging), where kernels may compile and only serving is checked."""
         gate_used = self.gate_default(python)
-        if not gate_used:
+        if gated and not gate_used:
             logger.error("the installed vllm does not default Triton, DeepGEMM and TileLang to its shipped kernels "
                          "(TRITON_CACHE_ONLY, DEEPGEMM_TILELANG_CACHE_ONLY)")
+            with open(log, "w") as out:
+                out.writelines(f"SKIP {n}: not run, the installed wheel is not gated\n" for n in names)
+            return 1
+        recipes = self.recipes(names)
         with open(log, "w") as out:
-            for r in self.recipes(names):
+            for i, r in enumerate(recipes):
                 server_log = log.with_name(f"{log.stem}.{r.name}.server.log")
                 server = served_model(r.serve_command(python, served_model.free_port()), self.base_env(), server_log)
                 try:
@@ -718,14 +725,16 @@ class triton_cache_tool:
                 text = server_log.read_text(errors="replace")
                 blocked = sum(text.count(m) for m in BLOCKED_MARKERS)
                 # The matrix sends only valid requests, so any failure counts (rejected= names a 400's reason).
-                passed = ready and alive and not blocked and not run.failed and run.ok > 0 and gate_used
+                passed = ready and alive and not blocked and not run.failed and run.ok > 0
                 line = (f"{'PASS' if passed else 'FAIL'} {r.name}: ready={ready} ok={run.ok} failed={run.failed} "
                         f"alive_after={alive} blocked={blocked} gate_default={gate_used} "
                         f"rejected={sorted(run.rejections)}")
                 out.write(line + "\n")
                 logger.info("%s", line)
-                failed += not passed
-        return 1 if failed else 0
+                if not passed:
+                    out.writelines(f"SKIP {s.name}: not run, {r.name} failed first\n" for s in recipes[i + 1:])
+                    return 1
+        return 0
 
     @staticmethod
     def gate_default(python: Path) -> bool:
@@ -753,10 +762,17 @@ class triton_cache_tool:
             return self.merge(Path(args[0]), Path(args[1]), Path(args[2]))
         if cmd == "check" and len(args) == 1:
             return self.check(Path(args[0]))
-        if cmd == "verify" and args[:1] == ["--random-bursts"] and len(args) >= 5 and args[1].isdigit():
-            return self.verify(Path(args[2]), Path(args[3]), args[4:], int(args[1]))
-        if cmd == "verify" and len(args) >= 3 and not args[0].startswith("--"):
-            return self.verify(Path(args[0]), Path(args[1]), args[2:])
+        if cmd == "verify":
+            bursts, gated = VERIFY_RANDOM_BURSTS, True
+            while args[:1] in (["--random-bursts"], ["--ungated"]):
+                if args[0] == "--ungated":
+                    gated, args = False, args[1:]
+                elif len(args) > 1 and args[1].isdigit():
+                    bursts, args = int(args[1]), args[2:]
+                else:
+                    break
+            if len(args) >= 3 and not args[0].startswith("--"):
+                return self.verify(Path(args[0]), Path(args[1]), args[2:], bursts, gated)
         print(__doc__, file=sys.stderr)
         return 2
 

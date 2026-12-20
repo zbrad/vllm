@@ -68,11 +68,21 @@ class test_tier:
         if tier not in cls.ORDER:
             raise ValueError(f"unknown tier {tier!r}; one of {', '.join(cls.ORDER)}")
         if tier == "big":
-            return cls.all_recipes()
+            return cls.ordered(cls.all_recipes())
         names: list[str] = []
         for name in cls.ORDER[: cls.ORDER.index(tier) + 1]:
             names += cls.ADDS[name]
         return names
+
+    @classmethod
+    def ordered(cls, names: list[str]) -> list[str]:
+        """names smallest tier first: under5's, under10's and under20's in their ADDS order, then the rest (big
+        only) by name. A release verify runs them in this order and stops at the first failure."""
+        unknown = sorted(set(names) - set(cls.all_recipes()))
+        if unknown:
+            raise ValueError(f"no recipe {', '.join(unknown)} in tuned/triton_cache_recipes")
+        ranked = [n for tier in cls.ORDER[:-1] for n in cls.ADDS[tier]]
+        return sorted(names, key=lambda n: (ranked.index(n) if n in ranked else len(ranked), n))
 
     @staticmethod
     def random_bursts(tier: str) -> int:
@@ -113,6 +123,17 @@ class test_tier:
 
     @classmethod
     def main(cls, args: list[str]) -> int:
+        # For tuned/triton_cache.sh and full_test.sh: recipe names, one per line; no GPU work, no env.sh.
+        if args[:1] == ["--order"] and len(args) > 1:
+            try:
+                print("\n".join(cls.ordered(args[1:])))
+            except ValueError as err:
+                logger.error("%s", err)
+                return 2
+            return 0
+        if len(args) == 2 and args[0] == "--recipes" and args[1] in cls.ORDER:
+            print("\n".join(cls.recipes(args[1])))
+            return 0
         if args == ["--list"]:
             for tier in cls.ORDER:
                 print(f"{tier}: {cls.random_bursts(tier)} random bursts: {' '.join(cls.recipes(tier))}")
