@@ -23,10 +23,13 @@ each model of tuned/triton_cache_recipes/ with the packaged wheel and sending it
                                     recording venv or OUT_DIR.
   check CACHE_DIR                   structural check, no GPU (package.sh runs it before shipping CACHE_DIR): manifest,
                                     every group's children present, a launcher, no absolute paths.
-  verify PYTHON LOG RECIPE...       serve each recipe with the wheel's own defaults (no TRITON_* in the environment, so
+  verify [--random-bursts N] PYTHON LOG RECIPE...
+                                    serve each recipe with the wheel's own defaults (no TRITON_* in the environment, so
                                     an installed TRITON_CACHE_ONLY wheel uses its shipped cache, gated) and send the
                                     VERIFY matrix: other seeds and values than RECORD. Any blocked build, failed
-                                    request or dead engine fails.
+                                    request or dead engine fails. --random-bursts sends the first N of its 60 random
+                                    bursts (the structured-output and image bursts always go); tuned/test_tier.py
+                                    uses it for its shorter tiers.
 
 The RECORD matrix (measured 2026-12-04 on Nemotron-3-Nano-4B): prompt lengths around 1, 16 and
 powers of two (Triton specializes ints by ==1, %16, other) at batch 1/3/16/17, every subset of the core sampling
@@ -68,6 +71,7 @@ LAUNCHER_DIR = "_launchers"
 LAUNCHER_PREFIX = "cuda_utils."
 KEPT_SUFFIXES = (".cubin", ".json")
 MANIFEST = "manifest.json"
+VERIFY_RANDOM_BURSTS = 60
 ENV_PREFIXES = ("TRITON_", "DG_", "TILELANG_")
 # What a blocked build leaves in the server log: Triton's and TileLang's exceptions, the DeepGEMM stub's message.
 BLOCKED_MARKERS = ("TritonBuildBlocked", "TilelangCompileBlocked", "a DeepGEMM kernel would be compiled")
@@ -286,12 +290,13 @@ class request_matrix:
                 bursts.append([self.image(32 + 16 * (i % 4)) for i in range(batch)])
         return bursts
 
-    def verify_bursts(self, image: bool) -> list[list[tuple[str, dict]]]:
-        """VERIFY: seeded random requests with values RECORD did not send, plus structured output and images."""
+    def verify_bursts(self, image: bool, random_bursts: int = VERIFY_RANDOM_BURSTS) -> list[list[tuple[str, dict]]]:
+        """VERIFY: seeded random requests with values RECORD did not send, plus structured output and images. The
+        first random_bursts of the seeded sequence, so a shorter run sends a prefix of the full one."""
         rng = random.Random(20261204)
         names = list(self.features(rng, wide=True))
         bursts = []
-        for _ in range(60):
+        for _ in range(random_bursts):
             burst = []
             for i in range(rng.choice([1, 2, 3, 5, 8, 13, 16, 17, 24, 33])):
                 extra: dict = {"temperature": rng.choice([0.0, 0.3, 0.7, 1.0, 1.5])}
@@ -652,7 +657,7 @@ class triton_cache_tool:
                          if not (so.parent / name).is_file()]
         return problems
 
-    def verify(self, python: Path, log: Path, names: list[str]) -> int:
+    def verify(self, python: Path, log: Path, names: list[str], random_bursts: int = VERIFY_RANDOM_BURSTS) -> int:
         failed = 0
         gate_used = self.gate_default(python)
         if not gate_used:
@@ -666,7 +671,7 @@ class triton_cache_tool:
                     ready = server.wait_ready(3600)
                     run = matrix_run(server)
                     if ready:
-                        run.send(request_matrix(server).verify_bursts(r.image))
+                        run.send(request_matrix(server).verify_bursts(r.image, random_bursts))
                     alive = server.alive()
                 finally:
                     server.stop()
@@ -708,7 +713,9 @@ class triton_cache_tool:
             return self.merge(Path(args[0]), Path(args[1]), Path(args[2]))
         if cmd == "check" and len(args) == 1:
             return self.check(Path(args[0]))
-        if cmd == "verify" and len(args) >= 3:
+        if cmd == "verify" and args[:1] == ["--random-bursts"] and len(args) >= 5 and args[1].isdigit():
+            return self.verify(Path(args[2]), Path(args[3]), args[4:], int(args[1]))
+        if cmd == "verify" and len(args) >= 3 and not args[0].startswith("--"):
             return self.verify(Path(args[0]), Path(args[1]), args[2:])
         print(__doc__, file=sys.stderr)
         return 2
