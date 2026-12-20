@@ -51,6 +51,7 @@ import json
 import logging
 import os
 import random
+import re
 import shutil
 import signal
 import socket
@@ -477,7 +478,7 @@ class triton_cache_tool:
             "recipes": [json.loads((out / f"{d.name}.json").read_text()) for d in recipe_dirs],
             "autotune_conflicts_first_kept": conflicts,
         }
-        manifest["deepgemm"] = self.merge_deepgemm(out, dest)
+        manifest["deepgemm"] = self.merge_deepgemm(out, dest, built_wheel.name)
         manifest["tilelang"] = self.merge_tilelang(out, dest, python)
         if manifest["deepgemm"] is None:
             return 1
@@ -492,9 +493,17 @@ class triton_cache_tool:
                     len(recipe_dirs), dest, sum(1 for _ in dest.rglob("*.cubin")), len(launchers), conflicts)
         return self.check(dest)
 
-    def merge_deepgemm(self, out: Path, dest: Path) -> dict | None:
+    @staticmethod
+    def wheel_cuda_release(wheel_name: str) -> str | None:
+        """The CUDA release a tuned wheel's label names, as nvcc --version prints it: "+gb10.cu134." -> "13.4"."""
+        match = re.search(r"\+[a-z0-9_-]+\.cu(\d+)(\d)\.", wheel_name)
+        return f"{match.group(1)}.{match.group(2)}" if match else None
+
+    def merge_deepgemm(self, out: Path, dest: Path, wheel_name: str) -> dict | None:
         """Committed DeepGEMM kernels of every recipe into dest/_deepgemm/cache/, the nvcc stub and its version.
-        None if the recipes were recorded with different nvcc versions (each is part of every key)."""
+        None if the recipes were recorded with different nvcc versions (each is part of every key), or with an nvcc
+        of another toolkit than the wheel's label: a recording run without tuned/env.sh finds nvcc through PATH or
+        /usr/local/cuda, which can be another toolkit than the build's."""
         home = dest / DEEPGEMM_DIR
         (home / "cache").mkdir(parents=True)
         versions: set[str] = set()
@@ -511,6 +520,11 @@ class triton_cache_tool:
             kernels += 1
         if len(versions) > 1:
             logger.error("DeepGEMM kernels were recorded with %d nvcc versions; record again with one", len(versions))
+            return None
+        release = self.wheel_cuda_release(wheel_name)
+        if versions and (release is None or f"release {release}," not in next(iter(versions))):
+            logger.error("DeepGEMM kernels were recorded with %r, not the CUDA %s toolkit of %s; record again with "
+                         "tuned/env.sh's CUDA_HOME", next(iter(versions)).strip().splitlines()[-2:], release, wheel_name)
             return None
         stub = home / "nvcc"
         shutil.copyfile(self.repo_root / "tuned" / "deepgemm_nvcc_stub.py", stub)

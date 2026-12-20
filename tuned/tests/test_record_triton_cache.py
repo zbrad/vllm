@@ -132,6 +132,10 @@ def test_recipe_files_parse() -> None:
         assert r.model and r.args
 
 
+NVCC_134 = "Cuda compilation tools, release 13.4, V13.4.48\nBuild cuda_13.4.r13.4/compiler.0_0\n"
+NVCC_135 = "Cuda compilation tools, release 13.5, V13.5.37\nBuild cuda_13.5.r13.5/compiler.0_0\n"
+
+
 class recorded_jit_kernels:
     """One recipe's DeepGEMM and TileLang kernels, as their caches write them."""
 
@@ -169,18 +173,18 @@ def merged_with_jit_kernels(tmp_path: Path, tool: object, versions: tuple[str, s
     recorded_jit_kernels(out, "b", venv, versions[1])
     (out / "deepgemm" / "b" / "cache" / "sm120_gemm.0123abcd").rename(
         out / "deepgemm" / "b" / "cache" / "sm120_gemm.4567ef01")
-    built = tmp_path / "w.whl"
+    built = tmp_path / "vllm-0.35.0+gb10.cu134.202612200119-cp314-cp314-linux_aarch64.whl"
     built.write_bytes(b"w")
     return tool.merge(out, built, venv / "bin" / "python"), out / "cache"
 
 
 def test_merge_ships_deepgemm_and_tilelang_kernels_without_paths(tmp_path: Path, tool: object) -> None:
-    rc, cache = merged_with_jit_kernels(tmp_path, tool, ("nvcc release 13.5\n", "nvcc release 13.5\n"))
+    rc, cache = merged_with_jit_kernels(tmp_path, tool, (NVCC_134, NVCC_134))
     assert rc == 0
     dg = cache / "_deepgemm"
     assert sorted(p.name for p in (dg / "cache").iterdir()) == ["sm120_gemm.0123abcd", "sm120_gemm.4567ef01"]
     assert sorted(p.name for p in (dg / "cache" / "sm120_gemm.0123abcd").iterdir()) == [".committed", "kernel.cubin"]
-    assert (dg / "nvcc_version.txt").read_text() == "nvcc release 13.5\n"
+    assert (dg / "nvcc_version.txt").read_text() == NVCC_134
     assert (dg / "nvcc").stat().st_mode & 0o111
     tl = cache / "_tilelang" / "0.1.12"
     so = tl / "linux-aarch64" / "kernels" / "KEY" / "executable.so"
@@ -190,25 +194,25 @@ def test_merge_ships_deepgemm_and_tilelang_kernels_without_paths(tmp_path: Path,
     assert not (cache / "_tilelang" / "tmp").exists()
     assert not (tl / "linux-aarch64" / ".staging").exists()
     manifest = json.loads((cache / "manifest.json").read_text())
-    assert manifest["deepgemm"] == {"kernels": 2, "nvcc_version": "nvcc release 13.5\n"}
+    assert manifest["deepgemm"] == {"kernels": 2, "nvcc_version": NVCC_134}
     assert manifest["tilelang"]["kernels"] == 1
     assert not tool.find_paths(cache, [str(tmp_path)])
 
 
 def test_merge_refuses_deepgemm_kernels_from_two_nvcc_versions(tmp_path: Path, tool: object) -> None:
-    rc, _ = merged_with_jit_kernels(tmp_path, tool, ("nvcc release 13.5\n", "nvcc release 13.4\n"))
+    rc, _ = merged_with_jit_kernels(tmp_path, tool, (NVCC_134, NVCC_135))
     assert rc == 1
 
 
 def test_check_deepgemm_entry_without_commit_marker_fails(tmp_path: Path, tool: object) -> None:
-    rc, cache = merged_with_jit_kernels(tmp_path, tool, ("v\n", "v\n"))
+    rc, cache = merged_with_jit_kernels(tmp_path, tool, (NVCC_134, NVCC_134))
     assert rc == 0
     (cache / "_deepgemm" / "cache" / "sm120_gemm.0123abcd" / ".committed").unlink()
     assert tool.check(cache) == 1
 
 
 def test_check_incomplete_tilelang_kernel_fails(tmp_path: Path, tool: object) -> None:
-    rc, cache = merged_with_jit_kernels(tmp_path, tool, ("v\n", "v\n"))
+    rc, cache = merged_with_jit_kernels(tmp_path, tool, (NVCC_134, NVCC_134))
     assert rc == 0
     next((cache / "_tilelang").rglob("params.pkl")).unlink()
     assert tool.check(cache) == 1
@@ -219,3 +223,16 @@ def test_base_env_drops_deepgemm_and_tilelang_settings(monkeypatch: pytest.Monke
         monkeypatch.setenv(name, "/x")
     env = record_triton_cache.triton_cache_tool.base_env()
     assert not {"TRITON_CACHE_DIR", "DG_JIT_CACHE_DIR", "TILELANG_CACHE_DIR"} & set(env)
+
+
+def test_merge_refuses_deepgemm_kernels_from_another_toolkit_than_the_wheel(tmp_path: Path, tool: object) -> None:
+    # A recording run without tuned/env.sh: DeepGEMM found /usr/local/cuda (13.5) for a cu134 wheel.
+    rc, _ = merged_with_jit_kernels(tmp_path, tool, (NVCC_135, NVCC_135))
+    assert rc == 1
+
+
+def test_wheel_cuda_release_reads_the_label() -> None:
+    read = record_triton_cache.triton_cache_tool.wheel_cuda_release
+    assert read("vllm-0.35.0+gb10.cu134.202612200119-cp314-cp314-linux_aarch64.whl") == "13.4"
+    assert read("vllm-0.35.0+rtx40.cu135.1-cp314-cp314-linux_x86_64.whl") == "13.5"
+    assert read("w.whl") is None
