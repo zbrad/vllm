@@ -1,14 +1,14 @@
 #!/bin/bash
-# tuned/package.sh <variant> — package the wheel tuned/build.sh made and tuned/full_test.sh tested: stamp a
+# tuned/package.sh <variant> — package the wheel tuned/build.sh made and tuned/pre_package_test.sh tested: stamp a
 # STAGED copy of it with the JSON build info (docs/ARCHITECTURE.md H7), repack, write the sha256 sidecar,
 # package-info.txt and, unless reviewed notes exist, a DRAFT release-notes file. It never builds, tests,
 # tags or publishes (B3). Stage order:
-#   build.sh -> full_test.sh -> package.sh -> smoke_test.sh -> (review and commit the notes) -> release.sh -> publish.sh
+#   build.sh -> pre_package_test.sh -> package.sh -> post_package_test.sh -> (review and commit the notes) -> release.sh -> publish.sh
 #
 #   CUDA_TAG=cu134 bash tuned/package.sh gb10
 #
 # Input:  tuned/build/<cuda-tag>/wheel/vllm-*.whl (unstamped; never modified here, H3), release-label and
-#         build-commit from build.sh, and the passing test log from full_test.sh.
+#         build-commit from build.sh, and the passing test log from pre_package_test.sh.
 # Output: tuned/build/<cuda-tag>/dist/{vllm-*.whl, vllm-*.whl.sha256, package-info.txt} and
 #         tuned/releases/RELEASE_NOTES_<version>.md (DRAFT) unless reviewed notes exist. package-info.txt is
 #         written last (H2): its presence means every check above it passed.
@@ -59,11 +59,11 @@ if [[ -n "${STALE_SRC}" ]]; then
     echo "  Rebuild and re-test before packaging." >&2
     exit 1
 fi
-TEST_LOG="${GPU_TUNED_RELEASES_DIR}/TEST_RESULTS_${GPU_TUNED_VARIANT}.log"
-[[ -f "${TEST_LOG}" ]] || { echo "ERROR: ${TEST_LOG} not found; run CUDA_TAG=${CUDA_TAG} bash tuned/full_test.sh ${GPU_TUNED_VARIANT} before packaging." >&2; exit 1; }
-grep -q "^=== Full test suite summary: acceptance + tuned tests passed ===\$" "${TEST_LOG}" \
-    || { echo "ERROR: ${TEST_LOG} does not show a full, passing run." >&2; exit 1; }
-[[ "${BUILT}" -nt "${TEST_LOG}" ]] && { echo "ERROR: ${BUILT_NAME} is newer than the test log; re-run tuned/full_test.sh ${GPU_TUNED_VARIANT}." >&2; exit 1; }
+TEST_LOG="${GPU_TUNED_RELEASES_DIR}/PRE_PACKAGE_TEST_RESULTS_${GPU_TUNED_VARIANT}.log"
+[[ -f "${TEST_LOG}" ]] || { echo "ERROR: ${TEST_LOG} not found; run CUDA_TAG=${CUDA_TAG} bash tuned/pre_package_test.sh ${GPU_TUNED_VARIANT} before packaging." >&2; exit 1; }
+grep -q "^=== Pre-package test summary: passed ===\$" "${TEST_LOG}" \
+    || { echo "ERROR: ${TEST_LOG} does not show a passing pre-package test." >&2; exit 1; }
+[[ "${BUILT}" -nt "${TEST_LOG}" ]] && { echo "ERROR: ${BUILT_NAME} is newer than the test log; re-run tuned/pre_package_test.sh ${GPU_TUNED_VARIANT}." >&2; exit 1; }
 TESTED_COMMIT="$(sed -n 's/^commit: *//p' "${TEST_LOG}" | head -1)"
 TESTED_SHA="$(sed -n 's/^wheel:.*sha256 //p' "${TEST_LOG}" | head -1)"
 [[ "${TESTED_SHA}" == "$(sha256sum "${BUILT}" | awk '{print $1}')" ]] || { echo "ERROR: the test log tested a different wheel (sha256 ${TESTED_SHA:-none}) than ${BUILT_NAME}." >&2; exit 1; }
@@ -277,7 +277,7 @@ if [[ ! -f "${NOTES}" ]] || head -1 "${NOTES}" | grep -q '^<!-- DRAFT'; then
         echo ""
         echo "Scope (from the attached test log): $(sed -n 's/^scope: *//p' "${TEST_LOG}" | head -1)"
         echo "Skips by design: $(sed -n 's/^skips by design: *//p' "${TEST_LOG}" | head -1)"
-        echo "Result: $(grep '^=== Full test suite summary' "${TEST_LOG}" | tail -1)"
+        echo "Result: $(grep '^=== Pre-package test summary' "${TEST_LOG}" | tail -1)"
         echo ""
         echo "## Install"
         echo ""
@@ -306,4 +306,4 @@ INFO
 
 echo ""
 echo "Packaged (not published): ${WHEEL} (${RELEASE_TAG})"
-echo "Next: CUDA_TAG=${CUDA_TAG} bash tuned/smoke_test.sh ${GPU_TUNED_VARIANT}, review and commit ${NOTES}, then CUDA_TAG=${CUDA_TAG} bash tuned/release.sh ${GPU_TUNED_VARIANT}"
+echo "Next: CUDA_TAG=${CUDA_TAG} bash tuned/post_package_test.sh ${GPU_TUNED_VARIANT}, review and commit ${NOTES}, then CUDA_TAG=${CUDA_TAG} bash tuned/release.sh ${GPU_TUNED_VARIANT}"

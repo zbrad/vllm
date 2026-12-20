@@ -1,8 +1,10 @@
 #!/bin/bash
-# tuned/full_test.sh <variant> — test the wheel tuned/build.sh made, for ONE variant and ONE CUDA toolkit,
-# and write a results log in that toolkit's tree (tuned/build/<cuda-tag>/releases/TEST_RESULTS_<variant>.log).
+# tuned/pre_package_test.sh <variant> — the pre-package test: test the wheel tuned/build.sh made, for ONE variant and
+# ONE CUDA toolkit, and write a results log in that toolkit's tree
+# (tuned/build/<cuda-tag>/releases/PRE_PACKAGE_TEST_RESULTS_<variant>.log). Was full_test.sh until 2026-12-20; the
+# stages are named by when they run (user): this one before package.sh, post_package_test.sh after it.
 #
-#   CUDA_TAG=cu134 bash tuned/full_test.sh gb10
+#   CUDA_TAG=cu134 bash tuned/pre_package_test.sh gb10
 #
 # The unstamped wheel (tuned/build/<cuda-tag>/wheel/vllm-*.whl) is installed --no-deps into the toolkit's
 # build venv, and every test runs from an empty directory, so vllm and its compiled extensions are the
@@ -18,19 +20,19 @@
 #      Run before acceptance: they take seconds, and a failure here skips the long acceptance run;
 #   4. tier under5 (tuned/test_tier.py --recipes under5: the two tiny random models), served ungated with the first
 #      25 random VERIFY bursts (record_triton_cache.py verify --ungated): kernels may compile, since this wheel ships
-#      none yet. Minutes; a failure skips the acceptance run. The gated tiers run after packaging (triton_cache.sh
-#      verify, smallest first);
+#      none yet. Minutes; a failure skips the acceptance run. The gated tiers run after packaging
+#      (post_package_test.sh, smallest first);
 #   5. tuned/gb10_acceptance_test.sh: small stand-ins for NemotronH and DeepSeek-V4, load and generate
 #      (needs a Hugging Face download; a stand-in is not the target model).
 # Skips by design, named in the log header: everything in tests/ (upstream's suite) and multi-GPU
 # behaviour (a tuned build is single-GPU: CUDA_VISIBLE_DEVICES is pinned to one device).
 #
-# The log ends with "=== Full test suite summary: acceptance + tuned tests passed ===" only when every step
-# passed; release.sh greps for that exact line. The other outcome is "=== Full test suite summary: FAILED
+# The log ends with "=== Pre-package test summary: passed ===" only when every step
+# passed; release.sh greps for that exact line. The other outcome is "=== Pre-package test summary: FAILED
 # (see above) ===". tuned/package.sh and tuned/release.sh refuse a log without the pass line.
 set -uo pipefail
 
-GPU_TUNED_ARG_VARIANT="${1:?usage: tuned/full_test.sh <variant>}"
+GPU_TUNED_ARG_VARIANT="${1:?usage: tuned/pre_package_test.sh <variant>}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${REPO_ROOT}" || exit 1
 
@@ -58,7 +60,7 @@ fi
 PY="${GPU_TUNED_VENV_DIR}/bin/python"
 [[ -x "${PY}" ]] || { echo "ERROR: ${PY} not found. Run CUDA_TAG=${CUDA_TAG} bash tuned/build.sh ${GPU_TUNED_VARIANT} first." >&2; exit 1; }
 mkdir -p "${GPU_TUNED_RELEASES_DIR}"
-RESULTS_FILE="${GPU_TUNED_RELEASES_DIR}/TEST_RESULTS_${GPU_TUNED_VARIANT}.log"
+RESULTS_FILE="${GPU_TUNED_RELEASES_DIR}/PRE_PACKAGE_TEST_RESULTS_${GPU_TUNED_VARIANT}.log"
 rm -f "${RESULTS_FILE}"
 
 # Tuned builds are single-GPU: the tests see exactly one device (GPU_TUNED_TEST_GPUS, default 0).
@@ -148,7 +150,7 @@ TUNED_TESTS_OK=1
 echo "" | tee -a "${RESULTS_FILE}"
 echo "=== tier under5, ungated (tuned/test_tier.py --recipes under5; kernels may compile) ===" | tee -a "${RESULTS_FILE}"
 if [[ "${TUNED_TESTS_OK}" -eq 1 ]]; then
-    UNDER5_DIR="${GPU_TUNED_BUILD_ROOT}/full_test_under5"
+    UNDER5_DIR="${GPU_TUNED_BUILD_ROOT}/pre_package_under5"
     rm -f "${UNDER5_DIR}"/results*
     mkdir -p "${UNDER5_DIR}"
     UNDER5_NAMES="$(python3 "${REPO_ROOT}/tuned/test_tier.py" --recipes under5)" || exit 1
@@ -175,9 +177,9 @@ fi
 echo "" >> "${RESULTS_FILE}"
 echo "finished: $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "${RESULTS_FILE}"
 if [[ "${STATUS}" -eq 0 ]]; then
-    echo "=== Full test suite summary: acceptance + tuned tests passed ===" | tee -a "${RESULTS_FILE}"
+    echo "=== Pre-package test summary: passed ===" | tee -a "${RESULTS_FILE}"
 else
-    echo "=== Full test suite summary: FAILED (see above) ===" | tee -a "${RESULTS_FILE}"
+    echo "=== Pre-package test summary: FAILED (see above) ===" | tee -a "${RESULTS_FILE}"
 fi
 echo "Results written to ${RESULTS_FILE}"
 exit "${STATUS}"

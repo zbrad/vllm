@@ -23,14 +23,14 @@
 
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-# The toolkit venv's python (tuned/full_test.sh passes it). -I below keeps the repo root, the cwd, off sys.path,
+# The toolkit venv's python (tuned/pre_package_test.sh and post_package_test.sh pass it). -I below keeps the repo root, the cwd, off sys.path,
 # so `from vllm import` loads the installed wheel and not the source tree.
-: "${TUNED_PYTHON:?TUNED_PYTHON must name the toolkit venv python (tuned/full_test.sh sets it)}"
+: "${TUNED_PYTHON:?TUNED_PYTHON must name the toolkit venv python (tuned/pre_package_test.sh sets it)}"
 # The variant picks the strict no-JIT defaults, memory shares and skips below; it is never guessed. tuned/env.sh exports
-# it, and full_test.sh and triton_cache.sh source env.sh before running this script.
+# it, and pre_package_test.sh and post_package_test.sh source env.sh before running this script.
 if [[ -z "${GPU_TUNED_VARIANT:-}" ]]; then
-  echo "ERROR: gb10_acceptance_test.sh: GPU_TUNED_VARIANT is not set. Run it through tuned/full_test.sh <variant> or" \
-       "tuned/triton_cache.sh verify <variant>, or source tuned/env.sh <variant> (with CUDA_TAG set) first." >&2
+  echo "ERROR: gb10_acceptance_test.sh: GPU_TUNED_VARIANT is not set. Run it through tuned/pre_package_test.sh <variant> or" \
+       "tuned/post_package_test.sh <variant>, or source tuned/env.sh <variant> (with CUDA_TAG set) first." >&2
   exit 2
 fi
 

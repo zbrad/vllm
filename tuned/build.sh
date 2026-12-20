@@ -9,7 +9,7 @@
 #
 #   CUDA_TAG=cu134 bash tuned/build.sh gb10
 #
-# Stage order (docs/ARCHITECTURE.md B3): build.sh -> full_test.sh -> package.sh -> smoke_test.sh ->
+# Stage order (docs/ARCHITECTURE.md B3): build.sh -> pre_package_test.sh -> package.sh -> post_package_test.sh ->
 # (review and commit the release notes) -> release.sh -> publish.sh.
 #
 # requirements/gb10.txt stays under requirements/: setup.py reads it, and its `-r common.txt` resolves
@@ -39,7 +39,7 @@ echo ""
 
 # Preflight, before any dependency install or compile: the checks that need neither the wheel nor a GPU. A requirements
 # pin left behind by an upstream merge, or a relative import broken by a module move, otherwise surfaced only at the end
-# of full_test.sh (2026-12-11: the rtx40 pins, the test pins and mxfp4/hip/rdna3.py, each after a full compile).
+# of the pre-package test (2026-12-11: the rtx40 pins, the test pins and mxfp4/hip/rdna3.py, each after a full compile).
 echo "Preflight: requirements pins and relative imports"
 pip install --quiet "$(grep -E '^pytest==' tuned/requirements-test.txt)"
 python3 -m pytest -q -p no:cacheprovider tuned/tests/test_gb10_requirements.py tuned/tests/test_relative_imports.py \
@@ -92,4 +92,4 @@ echo "Build complete (${GPU_TUNED_HW_LABEL})."
 echo "=========================================="
 echo "Label:        $(cat "${GPU_TUNED_BUILD_ROOT}/release-label")"
 echo "Build commit: $(cat "${GPU_TUNED_BUILD_ROOT}/build-commit")"
-echo "Next: CUDA_TAG=${CUDA_TAG} bash tuned/full_test.sh ${GPU_TUNED_VARIANT}"
+echo "Next: CUDA_TAG=${CUDA_TAG} bash tuned/pre_package_test.sh ${GPU_TUNED_VARIANT}"

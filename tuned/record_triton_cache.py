@@ -701,7 +701,7 @@ class triton_cache_tool:
                gated: bool = True) -> int:
         """Serve each recipe in order with the VERIFY matrix and stop at the first failure (the rest are written as
         SKIP lines). gated: the installed wheel must default to its shipped kernels, gated; False for a wheel that
-        ships none (full_test.sh, before packaging), where kernels may compile and only serving is checked."""
+        ships none (pre_package_test.sh, before packaging), where kernels may compile and only serving is checked."""
         gate_used = self.gate_default(python)
         if gated and not gate_used:
             logger.error("the installed vllm does not default Triton, DeepGEMM and TileLang to its shipped kernels "

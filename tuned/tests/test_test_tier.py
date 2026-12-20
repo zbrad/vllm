@@ -137,9 +137,14 @@ def test_verify_refuses_an_ungated_wheel_before_serving_unless_asked(
 
 
 def test_release_stages_run_the_tiers() -> None:
-    full_test = (REPO_ROOT / "tuned" / "full_test.sh").read_text()
-    assert "test_tier.py\" --recipes under5" in full_test
-    assert f"verify --ungated --random-bursts {tool.SHORT_RANDOM_BURSTS} " in full_test
+    pre = (REPO_ROOT / "tuned" / "pre_package_test.sh").read_text()
+    assert "test_tier.py\" --recipes under5" in pre
+    assert f"verify --ungated --random-bursts {tool.SHORT_RANDOM_BURSTS} " in pre
     # under5 runs after tuned/tests and before the acceptance stand-ins.
-    assert full_test.index("-m pytest") < full_test.index("--ungated") < full_test.index("bash tuned/gb10_acceptance")
-    assert "test_tier.py\" --order" in (REPO_ROOT / "tuned" / "triton_cache.sh").read_text()
+    assert pre.index("-m pytest") < pre.index("--ungated") < pre.index("bash tuned/gb10_acceptance")
+    post = (REPO_ROOT / "tuned" / "post_package_test.sh").read_text()
+    # Smallest first: the package checks, the acceptance stand-ins, then the recipes in tier order.
+    acceptance = post.index("gb10_acceptance_test.sh\" \\")
+    assert post.index("run_one kernels") < acceptance < post.index("test_tier.py\" --order")
+    assert not (REPO_ROOT / "tuned" / "full_test.sh").exists()
+    assert not (REPO_ROOT / "tuned" / "smoke_test.sh").exists()

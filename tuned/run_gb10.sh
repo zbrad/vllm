@@ -24,7 +24,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=env.sh
 source "${SCRIPT_DIR}/env.sh" gb10
 [[ -x "${GPU_TUNED_VENV_DIR}/bin/vllm" ]] || {
-    echo "ERROR: no vllm in ${GPU_TUNED_VENV_DIR}/bin. Run CUDA_TAG=${CUDA_TAG} bash tuned/build.sh gb10 and tuned/full_test.sh gb10 first." >&2
+    echo "ERROR: no vllm in ${GPU_TUNED_VENV_DIR}/bin. Run CUDA_TAG=${CUDA_TAG} bash tuned/build.sh gb10 and tuned/pre_package_test.sh gb10 first." >&2
     exit 1
 }
 "${GPU_TUNED_VENV_DIR}/bin/python" "${SCRIPT_DIR}/verify_fp4_arch_match.py" 121

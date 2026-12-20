@@ -1,4 +1,4 @@
-# Test tooling for tuned/full_test.sh and tuned/smoke_test.sh, installed into the toolkit's build venv.
+# Test tooling for tuned/pre_package_test.sh and tuned/post_package_test.sh, installed into the toolkit's build venv.
 # The versions are upstream's (requirements/test/cuda.txt) for what tests/conftest.py and the smoke tests
 # import. torch, flashinfer and the nvidia wheels are deliberately absent: the GB10 torch is already in the venv.
 pytest==9.2.0

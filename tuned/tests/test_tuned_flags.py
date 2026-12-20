@@ -69,15 +69,21 @@ def test_package_sh_gates_triton_only_after_shipping_a_checked_cache() -> None:
     assert "triton_cache=${TRITON_CACHE_STATE}" in script
 
 
-def test_release_sh_reads_the_triton_verify_log_triton_cache_sh_writes() -> None:
+def test_release_sh_reads_the_post_package_log_post_package_test_sh_writes() -> None:
     release = (REPO_ROOT / "tuned" / "release.sh").read_text()
-    verify = (REPO_ROOT / "tuned" / "triton_cache.sh").read_text()
-    marker = "=== Triton cache verify summary: passed ==="
-    assert f'echo "{marker}"' in verify
-    assert f"'^{marker}$'" in release
-    assert 'echo "wheel:   $(info wheel) sha256 $(info sha256)"' in verify
+    post = (REPO_ROOT / "tuned" / "post_package_test.sh").read_text()
+    marker = "=== Post-package test summary: passed ==="
+    assert f'echo "{marker}"' in post
+    assert f"smoke_pass='{marker}'" in release
+    parts = "package checks, acceptance gated, recipes gated"
+    assert f'PARTS="{parts}"' in post
+    assert f"'^parts run: {parts}$'" in release
+    assert 'echo "wheel:   $(basename "${WHEEL}") sha256 ${WANT_SHA}"' in post
     assert '"^wheel:   ${WHEEL_NAME} sha256 $(info sha256)\\$"' in release
     assert '[[ "$(info triton_cache)" == "shipped" ]]' in release
+    pre = (REPO_ROOT / "tuned" / "pre_package_test.sh").read_text()
+    assert 'echo "=== Pre-package test summary: passed ==="' in pre
+    assert "test_pass='^=== Pre-package test summary: passed ===$'" in release
 
 
 def test_triton_cache_sh_arguments_reach_env_sh_unchanged(tmp_path: Path) -> None:

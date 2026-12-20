@@ -11,9 +11,9 @@ tested so far; `rtx40` and `rtx50` are untested here.
 
 ```
 CUDA_TAG=cu134 bash tuned/build.sh gb10        # build venv, dependencies, then the unstamped wheel (the long compile)
-CUDA_TAG=cu134 bash tuned/full_test.sh gb10    # install that wheel --no-deps in the venv and run the gate
+CUDA_TAG=cu134 bash tuned/pre_package_test.sh gb10   # install that wheel --no-deps in the venv and run the gate
 CUDA_TAG=cu134 bash tuned/package.sh gb10      # stamp staged copies, sha256, package-info.txt, DRAFT notes
-CUDA_TAG=cu134 bash tuned/smoke_test.sh gb10   # install the packaged wheel, check it, run three upstream tests
+CUDA_TAG=cu134 bash tuned/post_package_test.sh gb10  # install the packaged wheel, check it, three upstream tests, gated parts
 # review tuned/releases/RELEASE_NOTES_<version>.md, remove the DRAFT banner, commit and push
 CUDA_TAG=cu134 bash tuned/release.sh gb10      # every gate reported together; on pass writes RELEASE_READY_gb10 (publishes nothing)
 CUDA_TAG=cu134 bash tuned/publish.sh gb10      # publish exactly what release.sh's gates saw (refuses if HEAD, notes or assets changed)
@@ -28,8 +28,7 @@ steps join the order:
 CUDA_TAG=cu134 bash tuned/package.sh gb10             # no recorded cache yet: a package to record with
 CUDA_TAG=cu134 bash tuned/triton_cache.sh record gb10 # serve each tuned/triton_cache_recipes/ model, record, merge
 CUDA_TAG=cu134 bash tuned/package.sh gb10             # ships tuned/build/cu134/triton_cache/cache, sets the flag
-CUDA_TAG=cu134 bash tuned/smoke_test.sh gb10
-CUDA_TAG=cu134 bash tuned/triton_cache.sh verify gb10 # serve every recipe gated, other requests; release.sh needs it
+CUDA_TAG=cu134 bash tuned/post_package_test.sh gb10  # also: acceptance and every recipe gated, smallest tier first
 ```
 
 A recording supports each recipe's model with its serve arguments only (`--max-model-len` and `--max-num-seqs`
@@ -55,9 +54,9 @@ Everything a build makes lives in `tuned/build/<cuda-tag>/` (ignored by git, one
   `build/` is never written (C6).
 - `ccache/`: the compiler cache for that toolkit (C4).
 - `deps/`: FetchContent downloads for that toolkit (`FETCHCONTENT_BASE_DIR`, set in `env.sh`), not the repo's `.deps/`.
-- `wheel/`: the unstamped wheel that `full_test.sh` tests. `package.sh` never modifies it (H3).
+- `wheel/`: the unstamped wheel that `pre_package_test.sh` tests. `package.sh` never modifies it (H3).
 - `dist/`: the stamped wheel, its `.sha256`, and `package-info.txt` (written last).
-- `releases/`: `TEST_RESULTS_<variant>.log`, `SMOKE_RESULTS_<variant>.log`, and `RELEASE_READY_<variant>` once
+- `releases/`: `PRE_PACKAGE_TEST_RESULTS_<variant>.log`, `POST_PACKAGE_TEST_RESULTS_<variant>.log`, and `RELEASE_READY_<variant>` once
   `release.sh` passes.
 - `release-label` and `build-commit`: written by `wheel.sh` at the end of a successful build.
 
@@ -83,25 +82,27 @@ code and a single target architecture before stamping.
 
 ## Test scope (recorded decision, G3)
 
-`full_test.sh` runs: the gates (wheel label, build commit, the extensions load from the wheel, toolkit
+The test stages are named by when they run (user, 2026-12-20): `pre_package_test.sh` (was `full_test.sh`) and
+`post_package_test.sh` (was `smoke_test.sh` plus `triton_cache.sh verify`). `pre_package_test.sh` runs: the gates (wheel label, build commit, the extensions load from the wheel, toolkit
 libraries resolve, single-arch); the import check that `build.sh` used to run at its end; `python -m pytest
 tuned/tests`; tier under5, ungated (the two tiny random models with the VERIFY matrix); and the stand-in
 acceptance test `tuned/gb10_acceptance_test.sh` (small models for NemotronH and DeepSeek-V4, load and generate,
 needs a Hugging Face download), in that order. A failure in `tuned/tests` skips under5 and acceptance, and an under5
 failure skips acceptance. The log ends with
-`=== Full test suite summary: acceptance + tuned tests passed ===` only when all of these pass. It names what
+`=== Pre-package test summary: passed ===` only when all of these pass. It names what
 it skips in its header: upstream's `tests/` suite is not run.
 
 Tiered tests of the installed shipped wheel: `CUDA_TAG=cu134 python3 tuned/test_tier.py gb10 under5` (also `under10`,
 `under20`, `big`; `--list` names their recipes). Each runs `tuned/tests` and then the gated VERIFY matrix on its
-recipes. The release chain runs the same tiers smallest first and stops at the first failure: `full_test.sh` serves
+recipes. The release chain runs the same tiers smallest first and stops at the first failure: `pre_package_test.sh` serves
 under5 ungated after `tuned/tests` and before the acceptance stand-ins (the wheel ships no kernels yet), and
-`triton_cache.sh verify` serves every shipped recipe gated in tier order with all 60 random bursts (big).
+`post_package_test.sh` runs its package checks, then the acceptance stand-ins gated, then every shipped recipe gated
+in tier order with all 60 random bursts (big), each part skipped once an earlier one failed.
 
 ### Rules for test scripts
 
 - **Load the build's toolkit.** A test, probe or recording script that serves or imports the tuned wheel runs
-  through a script that sources `tuned/env.sh` (`full_test.sh`, `smoke_test.sh`, `triton_cache.sh`; `test_tier.py`
+  through a script that sources `tuned/env.sh` (`pre_package_test.sh`, `post_package_test.sh`, `triton_cache.sh`; `test_tier.py`
   runs itself again under it), or sources it itself: `CUDA_TAG=cu134 source tuned/env.sh gb10`. env.sh sets `CUDA_HOME` and puts
   its `bin/` first on `PATH`. Without it, tools that find nvcc or ptxas on their own (DeepGEMM, TileLang,
   FlashInfer's JIT, Triton's ptxas lookup) take `/usr/local/cuda` or whatever `PATH` holds, which can be another

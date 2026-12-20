@@ -8,9 +8,9 @@ The variant and CUDA_TAG (or CUDA_VER) are required. The script runs itself agai
 
 The tiers are cumulative. Each serves its recipes with the installed wheel's own defaults (Triton, DeepGEMM and
 TileLang from the shipped kernels, gated) through tuned/record_triton_cache.py verify, so any kernel the wheel does
-not ship fails the tier. Install the shipped package first (tuned/triton_cache.sh verify does). The release chain
-runs the tiers smallest first, stopping at the first failure: full_test.sh serves under5 ungated before packaging
-(--recipes under5), and triton_cache.sh verify serves every shipped recipe in tier order (--order), which is "big".
+not ship fails the tier. Install the shipped package first (tuned/post_package_test.sh does). The release chain
+runs the tiers smallest first, stopping at the first failure: pre_package_test.sh serves under5 ungated before
+packaging (--recipes under5), and post_package_test.sh serves every shipped recipe in tier order (--order): "big".
 
 How the tiers were chosen (kernel trace of all 11 recipes, 2026-12-19, one torch-profiler window per VERIFY burst;
 startup and warmup are not traced):
@@ -101,7 +101,7 @@ class test_tier:
         if not record.triton_cache_tool.gate_default(python):
             logger.error("the vllm installed in %s does not default Triton, DeepGEMM and TileLang to shipped kernels "
                          "(TRITON_CACHE_ONLY, DEEPGEMM_TILELANG_CACHE_ONLY): install the shipped package first "
-                         "(tuned/triton_cache.sh verify <variant> does)", python)
+                         "(tuned/post_package_test.sh <variant> does)", python)
             return 1
         out_dir.mkdir(parents=True, exist_ok=True)
         log = out_dir / f"{tier}-{strftime('%Y%m%dT%H%M%SZ', gmtime())}.log"
@@ -124,7 +124,7 @@ class test_tier:
 
     @classmethod
     def main(cls, args: list[str]) -> int:
-        # For tuned/triton_cache.sh and full_test.sh: recipe names, one per line; no GPU work, no env.sh.
+        # For tuned/post_package_test.sh and pre_package_test.sh: recipe names, one per line; no GPU work, no env.sh.
         if args[:1] == ["--order"] and len(args) > 1:
             try:
                 print("\n".join(cls.ordered(args[1:])))
@@ -162,7 +162,7 @@ class test_tier:
         python = build / "venv" / "bin" / "python"
         if not python.is_file():
             logger.error("%s not found: no %s build venv. Build and package first (CUDA_TAG=%s bash tuned/build.sh "
-                         "<variant>, then the release chain through tuned/triton_cache.sh verify)", python, tag, tag)
+                         "<variant>, then the release chain through tuned/post_package_test.sh)", python, tag, tag)
             return 2
         return cls.run_tier(tier, python, build / "tiers")
 
