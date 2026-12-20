@@ -231,8 +231,9 @@ def test_merge_refuses_deepgemm_kernels_from_another_toolkit_than_the_wheel(tmp_
     assert rc == 1
 
 
-def test_wheel_cuda_release_reads_the_label() -> None:
-    read = record_triton_cache.triton_cache_tool.wheel_cuda_release
+def test_wheel_nvcc_release_comes_from_the_toolkit_definition(tool: object) -> None:
+    read = tool.wheel_nvcc_release
     assert read("vllm-0.35.0+gb10.cu134.202612200119-cp314-cp314-linux_aarch64.whl") == "13.4"
     assert read("vllm-0.35.0+rtx40.cu135.1-cp314-cp314-linux_x86_64.whl") == "13.5"
+    assert read("vllm-0.35.0+gb10.cu999.1-cp314-cp314-linux_aarch64.whl") is None
     assert read("w.whl") is None

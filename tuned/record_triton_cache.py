@@ -493,17 +493,30 @@ class triton_cache_tool:
                     len(recipe_dirs), dest, sum(1 for _ in dest.rglob("*.cubin")), len(launchers), conflicts)
         return self.check(dest)
 
-    @staticmethod
-    def wheel_cuda_release(wheel_name: str) -> str | None:
-        """The CUDA release a tuned wheel's label names, as nvcc --version prints it: "+gb10.cu134." -> "13.4"."""
-        match = re.search(r"\+[a-z0-9_-]+\.cu(\d+)(\d)\.", wheel_name)
-        return f"{match.group(1)}.{match.group(2)}" if match else None
+    def wheel_nvcc_release(self, wheel_name: str) -> str | None:
+        """TOOLKIT_NVCC_RELEASE of the toolkit a tuned wheel's label names ("+gb10.cu134." -> toolkits/cu134.env,
+        with toolkits/gb10-cu134.env on top), as gpu_tuned_verify_toolkit checks the build's nvcc. None if the name
+        carries no variant and toolkit, or no toolkit file defines it."""
+        match = re.search(r"\+([a-z0-9_-]+)\.(cu\d+)\.", wheel_name)
+        if match is None:
+            return None
+        common_py = str(self.repo_root / "tuned" / "common-py")
+        if common_py not in sys.path:
+            sys.path.insert(0, common_py)
+        from tuned_common.toolkit_spec import ToolkitSpec
+
+        try:
+            values = ToolkitSpec.read(self.repo_root / "tuned" / "common-data", match.group(1), match.group(2))
+        except ValueError as err:
+            logger.error("%s", err)
+            return None
+        return values["TOOLKIT_NVCC_RELEASE"]
 
     def merge_deepgemm(self, out: Path, dest: Path, wheel_name: str) -> dict | None:
         """Committed DeepGEMM kernels of every recipe into dest/_deepgemm/cache/, the nvcc stub and its version.
         None if the recipes were recorded with different nvcc versions (each is part of every key), or with an nvcc
-        of another toolkit than the wheel's label: a recording run without tuned/env.sh finds nvcc through PATH or
-        /usr/local/cuda, which can be another toolkit than the build's."""
+        of another release than the TOOLKIT_NVCC_RELEASE of the toolkit the wheel's label names: a recording run
+        without tuned/env.sh finds nvcc through PATH or /usr/local/cuda, which can be another toolkit."""
         home = dest / DEEPGEMM_DIR
         (home / "cache").mkdir(parents=True)
         versions: set[str] = set()
@@ -521,7 +534,8 @@ class triton_cache_tool:
         if len(versions) > 1:
             logger.error("DeepGEMM kernels were recorded with %d nvcc versions; record again with one", len(versions))
             return None
-        release = self.wheel_cuda_release(wheel_name)
+        # None when the label names no toolkit tuned/common-data defines: that fails too.
+        release = self.wheel_nvcc_release(wheel_name)
         if versions and (release is None or f"release {release}," not in next(iter(versions))):
             logger.error("DeepGEMM kernels were recorded with %r, not the CUDA %s toolkit of %s; record again with "
                          "tuned/env.sh's CUDA_HOME", next(iter(versions)).strip().splitlines()[-2:], release, wheel_name)
