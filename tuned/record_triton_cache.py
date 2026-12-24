@@ -588,10 +588,13 @@ class triton_cache_tool:
 
     @staticmethod
     def architectures(python: Path, r: recipe, env: dict[str, str]) -> list[str]:
-        """The model's config.json architectures, read from the local Hugging Face cache."""
+        """The model's config.json architectures, read from the local Hugging Face cache; [] for a checkpoint with no
+        config.json (Mistral format: params.json, which names no architecture). Recorded as metadata only."""
         code = ("import json, sys; from huggingface_hub import hf_hub_download; "
-                "print(json.dumps(json.load(open(hf_hub_download(sys.argv[1], 'config.json', "
-                "revision=sys.argv[2] or None))).get('architectures') or []))")
+                "from huggingface_hub.errors import EntryNotFoundError\n"
+                "try:\n    c = json.load(open(hf_hub_download(sys.argv[1], 'config.json', revision=sys.argv[2] or None)))\n"
+                "except EntryNotFoundError:\n    c = {}\n"
+                "print(json.dumps(c.get('architectures') or []))")
         out = subprocess.run([str(python), "-I", "-c", code, r.model, r.revision or ""], capture_output=True,
                              text=True, check=True, cwd="/", env={**env, "HF_HUB_OFFLINE": "1"}).stdout
         return json.loads(out)

@@ -1,0 +1,16 @@
+# mistralai/NemoChonk-Nano-95B-A7B-Preview (Mistral 5 Nano, MXFP8 dense on Marlin, MXFP4 experts on Marlin); gb10 (sm_121a), TP 1,
+# max_model_len 8192, gpu_memory_utilization 0.65 (tuned/triton_cache_recipes/nemochonk-nano-95b-a7b-preview.txt).
+# Recorded 2026-12-24 from the units a run of vllm 0.36.0rc2+gb10.cu134.202612242244 compiled (CuTe DSL compile
+# allowed in-process for the recording only). Other serving settings may need other units.
+skinny_bfloat16_r1_b128_o1_u1_v2_k1536_res0_pdl1
+skinny_bfloat16_r1_b128_o1_u1_v2_k3072_res0_pdl1
+skinny_bfloat16_r1_b128_o1_u1_v2_k768_res0_pdl1
+skinny_bfloat16_r1_b128_o1_u1_v2_k8192_res0_pdl1
+skinny_bfloat16_r2_b128_o1_u1_v2_k1536_res0_pdl1
+skinny_bfloat16_r2_b128_o1_u1_v2_k3072_res0_pdl1
+skinny_bfloat16_r2_b128_o1_u1_v2_k768_res0_pdl1
+skinny_bfloat16_r2_b128_o1_u1_v2_k8192_res0_pdl1
+skinny_bfloat16_r4_b128_o1_u1_v2_k1536_res0_pdl1
+skinny_bfloat16_r4_b128_o1_u1_v2_k3072_res0_pdl1
+skinny_bfloat16_r4_b128_o1_u1_v2_k768_res0_pdl1
+skinny_bfloat16_r4_b128_o1_u1_v2_k8192_res0_pdl1

@@ -3,6 +3,9 @@
 # Settings from upstream's DGX Spark recipe (#75682: --gpu-memory-utilization 0.65), with --max-model-len 8192
 # instead of 262144 as for the Super recipe: other --max-model-len or --max-num-seqs values can need other Triton
 # kernels. Text only, no MTP: the recorder covers neither images nor speculative decoding.
+# MXFP8 dense linears on Marlin (weight-only): the default FlashInfer MXFP8 kernels quantize activations with
+# FlashInfer's CuTe DSL MXFP8QuantizeSwizzledKernel, compiled at run time, which CUTEDSL_COMPILE_BLOCKED stops
+# (2026-12-24). The routed experts are on Marlin by default on SM 12.x.
 model mistralai/NemoChonk-Nano-95B-A7B-Preview
 revision 001e8a39c5a0559a4da5683056bcc5547f0a2a18
-args --tokenizer-mode mistral --config-format mistral --load-format mistral --max-model-len 8192 --gpu-memory-utilization 0.65
+args --tokenizer-mode mistral --config-format mistral --load-format mistral --max-model-len 8192 --gpu-memory-utilization 0.65 --kernel-config {"linear_backend_per_quant":{"mxfp8":"marlin"}}
