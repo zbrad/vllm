@@ -6,6 +6,7 @@ fork's commits, so its wheel is named after that release: 0.35.0+gb10.cu134.<dat
 setuptools-scm would instead count every commit past the tag (0.35.1.devN). The fork's commits are named in
 the build-info stamp (fork.commit, upstream.base), not in the version.
 
+An upstream release candidate counts (v0.36.0rc2 -> 0.36.0rc2, a pre-release line; user, 2026-12-24).
 Prints the version (v0.35.0 -> 0.35.0) only when the branch really is that release:
 - <release-tag> is an ancestor of HEAD;
 - HEAD holds no <upstream-ref> commit that <release-tag> lacks (its merge-base with <upstream-ref> is an
@@ -22,7 +23,7 @@ from typing import Optional
 
 logger = getLogger(__name__)
 
-_STABLE = r"v([0-9]+\.[0-9]+\.[0-9]+(?:\.post[0-9]+)?)"
+_STABLE = r"v([0-9]+\.[0-9]+\.[0-9]+(?:rc[0-9]+|\.post[0-9]+)?)"
 
 
 class UpstreamVersion:
@@ -43,7 +44,7 @@ class UpstreamVersion:
         """The version, or None (logged) if HEAD is not <tag> plus fork commits."""
         match = fullmatch(_STABLE, tag)
         if match is None:
-            logger.error("%s is not a stable release tag (vX.Y.Z[.postN])", tag)
+            logger.error("%s is not a release tag (vX.Y.Z[rcN|.postN])", tag)
             return None
         if self._git("rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}")[0]:
             logger.error("tag %s is not in this checkout (git fetch upstream tag %s)", tag, tag)
