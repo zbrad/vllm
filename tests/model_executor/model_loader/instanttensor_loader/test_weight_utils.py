@@ -41,22 +41,39 @@ def mock_instanttensor(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("weight_name", "local_ids", "collective"),
+    ("weight_name", "local_ids", "ep_filter_enabled", "collective"),
     [
-        ("mlp.experts.gate_proj.weight", {0}, True),
-        ("mlp.experts.0.gate_proj.weight", {0}, False),
-        ("mlp.experts.0.gate_proj.weight", set(), False),
+        ("mlp.experts.gate_proj.weight", {0}, True, True),
+        ("mlp.experts.0.gate_proj.weight", {0}, True, False),
+        ("mlp.experts.0.gate_proj.weight", set(), True, False),
+        # A rank without an expert set, e.g. on a stage without MoE layers,
+        # must not load collectively while the filter is on.
+        ("mlp.experts.0.gate_proj.weight", None, True, False),
+        # With the filter off, every rank loads collectively.
+        ("mlp.experts.0.gate_proj.weight", None, False, True),
     ],
 )
 def test_instanttensor_ep_collective_loading(
-    mock_instanttensor, tmp_path, weight_name, local_ids, collective
+    mock_instanttensor,
+    tmp_path,
+    weight_name,
+    local_ids,
+    ep_filter_enabled,
+    collective,
 ):
     """Keep fused checkpoints collective and expert decisions rank-independent."""
     native_open, group = mock_instanttensor
     path = tmp_path / "model.safetensors"
     save_file({weight_name: torch.ones(1)}, str(path))
 
-    list(instanttensor_weights_iterator([str(path)], False, local_expert_ids=local_ids))
+    list(
+        instanttensor_weights_iterator(
+            [str(path)],
+            False,
+            local_expert_ids=local_ids,
+            ep_filter_enabled=ep_filter_enabled,
+        )
+    )
     kwargs = native_open.call_args.kwargs
     assert kwargs["process_group"] is (group.device_group if collective else None)
 
@@ -127,6 +144,7 @@ def test_instanttensor_embedding_table_routing(
         LoadConfig(load_format="instanttensor", use_tqdm_on_load=False)
     )
     loader.local_expert_ids = local_ids
+    loader.ep_filter_enabled = local_ids is not None
     model_config = SimpleNamespace(model=str(tmp_path), revision=None)
     loaded = list(loader.get_all_weights(model_config, torch.nn.Module()))
     kwargs = native_open.call_args.kwargs
@@ -197,6 +215,7 @@ def test_instanttensor_ep_filter_cuda(tmp_path, load_engram_on_cpu):
             [str(path)],
             False,
             local_expert_ids={0},
+            ep_filter_enabled=True,
             load_engram_on_cpu=load_engram_on_cpu,
         )
     )
@@ -215,60 +234,6 @@ def test_instanttensor_ep_filter_cuda(tmp_path, load_engram_on_cpu):
             tensor.cpu().view(torch.uint8), weights[name].view(torch.uint8)
         )
         assert tensor.device.type == ("cpu" if name in cpu_names else "cuda")
-
-
-@pytest.mark.parametrize(
-    ("weight_name", "local_ids", "collective"),
-    [
-        ("mlp.experts.gate_proj.weight", {0}, True),
-        ("mlp.experts.0.gate_proj.weight", {0}, False),
-        ("mlp.experts.0.gate_proj.weight", set(), False),
-    ],
-)
-def test_instanttensor_ep_collective_loading(
-    monkeypatch, tmp_path, weight_name, local_ids, collective
-):
-    """Keep fused checkpoints collective and expert decisions rank-independent."""
-    from vllm.model_executor.model_loader import weight_utils
-
-    path = tmp_path / "model.safetensors"
-    save_file({weight_name: torch.ones(1)}, str(path))
-    native_open = MagicMock()
-    reader = native_open.return_value.__enter__.return_value
-    reader.total_tensor_size = 0
-    reader.tensors.return_value = ()
-    monkeypatch.setitem(
-        sys.modules, "instanttensor", SimpleNamespace(safe_open=native_open)
-    )
-    group = SimpleNamespace(world_size=2, device_group=object())
-    monkeypatch.setattr(weight_utils, "get_world_group", lambda: group)
-    monkeypatch.setattr(current_platform, "is_cuda", lambda: True)
-    monkeypatch.setattr(current_platform, "current_device", lambda: 0)
-    list(instanttensor_weights_iterator([str(path)], False, local_expert_ids=local_ids))
-    kwargs = native_open.call_args.kwargs
-    assert kwargs["process_group"] is (group.device_group if collective else None)
-
-
-@pytest.mark.skipif(
-    not current_platform.is_cuda(),
-    reason="InstantTensor requires NVIDIA GPUs",
-)
-def test_instanttensor_ep_filter_cuda(tmp_path):
-    weights = {
-        "mlp.experts.0.gate_proj.weight": torch.ones(2),
-        "mlp.experts.1.gate_proj.weight": torch.ones(2),
-        "mlp.experts.1.gate_proj.weight_scale": torch.ones(1),
-        "model.layers[0].attn.weight": torch.ones(2),
-    }
-    path = tmp_path / "model.safetensors"
-    save_file(weights, str(path))
-    loaded = dict(
-        instanttensor_weights_iterator([str(path)], False, local_expert_ids={0})
-    )
-    del weights["mlp.experts.1.gate_proj.weight"]
-    assert loaded.keys() == weights.keys()
-    for name, tensor in loaded.items():
-        torch.testing.assert_close(tensor.cpu(), weights[name], rtol=0, atol=0)
 
 
 @pytest.mark.skipif(
