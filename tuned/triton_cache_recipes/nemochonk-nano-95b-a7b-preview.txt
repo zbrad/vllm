@@ -1,0 +1,8 @@
+# mistralai/NemoChonk-Nano-95B-A7B-Preview (Mistral 5 Nano: Gated DeltaProduct + sparse MQA, MXFP4 routed experts),
+# gb10 (sm_121a), TP 1. Mistral-format checkpoint, so tokenizer, config and weights all load in mistral format.
+# Settings from upstream's DGX Spark recipe (#75682: --gpu-memory-utilization 0.65), with --max-model-len 8192
+# instead of 262144 as for the Super recipe: other --max-model-len or --max-num-seqs values can need other Triton
+# kernels. Text only, no MTP: the recorder covers neither images nor speculative decoding.
+model mistralai/NemoChonk-Nano-95B-A7B-Preview
+revision 001e8a39c5a0559a4da5683056bcc5547f0a2a18
+args --tokenizer-mode mistral --config-format mistral --load-format mistral --max-model-len 8192 --gpu-memory-utilization 0.65
