@@ -304,6 +304,21 @@ def _get_linear_backend(*, quantization: str) -> str:
             "Applied linear backend override for %r: %r", quantization, override
         )
         return override
+    if quantization == "mxfp8" and config.kernel_config.linear_backend == "auto":
+        from vllm.ext.tuned_flags import TunedFlags
+
+        if TunedFlags.CUTEDSL_COMPILE_BLOCKED:
+            # zbrad/vllm tuned-builds: FlashInfer's MXFP8 linears quantize activations
+            # with a CuTe DSL kernel compiled at first use (MXFP8QuantizeSwizzledKernel),
+            # which the CuTe DSL gate blocks, so a MXFP8 model (NemoChonk Nano) failed to
+            # start. Marlin (weight-only) needs no run-time compile and decoded faster on
+            # GB10 (Nano TP 1: 38.8 vs 50.0 ms TPOT, 2026-12-25). An explicit
+            # --linear-backend or linear_backend_per_quant still wins.
+            logger.info_once(
+                "Tuned build: MXFP8 linears default to Marlin "
+                "(CuTe DSL compiles are blocked)"
+            )
+            return "marlin"
     return config.kernel_config.linear_backend
 
 
