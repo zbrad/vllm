@@ -53,7 +53,6 @@ import os
 import random
 import re
 import shutil
-import signal
 import socket
 import struct
 import subprocess
@@ -65,9 +64,12 @@ import urllib.request
 import zlib
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "common-py"))
+from tuned_common.mem_guard import MemGuard  # noqa: E402
+from tuned_common.mem_guard_options import MemGuardOptions  # noqa: E402
+
 logger = logging.getLogger(__name__)
 
-GB_KIB = 1024 * 1024
 LAUNCHER_DIR = "_launchers"
 LAUNCHER_PREFIX = "cuda_utils."
 KEPT_SUFFIXES = (".cubin", ".json")
@@ -121,15 +123,20 @@ class recipe:
 
 
 class served_model:
-    """A vllm serve process in its own session, killed if MemAvailable drops below 16 GB."""
+    """A vllm serve process in its own session under tuned_common's MemGuard: stopped if MemAvailable drops below
+    the variant's GPU_TUNED_MEM_FLOOR_GIB (tuned/common-data/devices/<variant>.conf, 16 GiB on gb10).
+
+    The variant is env's GPU_TUNED_VARIANT, which tuned/env.sh exports; there is no default (ValueError)."""
 
     def __init__(self, command: list[str], env: dict[str, str], log: Path) -> None:
+        variant = env.get("GPU_TUNED_VARIANT")
+        if not variant:
+            raise ValueError("GPU_TUNED_VARIANT is not set: run through a script that sources tuned/env.sh <variant>, "
+                             "which picks the memory floor the server is stopped at")
         self.port = int(command[command.index("--port") + 1])
         self.log = log
-        self._log_file = open(log, "w")
-        self.proc = subprocess.Popen(command, stdout=self._log_file, stderr=subprocess.STDOUT, env=env, cwd="/",
-                                     start_new_session=True)
-        threading.Thread(target=self._guard, daemon=True).start()
+        self.guard = MemGuard(MemGuardOptions(MemGuardOptions.variant_floor_kib(variant), grace_s=60))
+        self.proc = self.guard.start(command, log, env, cwd="/")
 
     @staticmethod
     def free_port() -> int:
@@ -137,15 +144,6 @@ class served_model:
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             return s.getsockname()[1]
-
-    def _guard(self) -> None:
-        while self.proc.poll() is None:
-            with open("/proc/meminfo") as f:
-                avail = next(int(line.split()[1]) for line in f if line.startswith("MemAvailable"))
-            if avail < 16 * GB_KIB:
-                logger.error("memory guard: MemAvailable %d kB < 16 GB, stopping the server", avail)
-                self.stop()
-            time.sleep(5)
 
     def wait_ready(self, timeout_s: float) -> bool:
         """True once /health answers; False if the server exits or the timeout passes."""
@@ -183,15 +181,10 @@ class served_model:
             return 0, {}
 
     def stop(self) -> None:
-        """SIGTERM the session, SIGKILL after 60 s."""
+        """SIGTERM the session, SIGKILL after 60 s (a no-op for a server already gone); closes the log."""
         if self.proc.poll() is None:
-            os.killpg(self.proc.pid, signal.SIGTERM)
-            try:
-                self.proc.wait(60)
-            except subprocess.TimeoutExpired:
-                os.killpg(self.proc.pid, signal.SIGKILL)
-                self.proc.wait()
-        self._log_file.close()
+            self.guard.stop(why="the recipe is done")
+        self.guard.wait()
 
 
 class request_matrix:
