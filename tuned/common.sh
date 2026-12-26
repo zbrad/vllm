@@ -241,7 +241,7 @@ gpu_tuned_verify_toolkit_libs() {
 # one loud block and the function fails, so a repo cannot quietly drift from
 # the shared definitions. Call it after gpu_tuned_load_toolkit.
 GPU_TUNED_PROTECTED_KEYS=(
-    GPU_TUNED_VARIANT GPU_TUNED_PLATFORM GPU_TUNED_HOST_OS GPU_TUNED_CUDA_ARCH GPU_TUNED_HW_LABEL
+    GPU_TUNED_VARIANT GPU_TUNED_PLATFORM GPU_TUNED_HOST_OS GPU_TUNED_CUDA_ARCH GPU_TUNED_HW_LABEL GPU_TUNED_MEM_FLOOR_GIB
     GPU_TUNED_TOOLKIT_LIB_DIR CUDA_VER CUDA_TAG CUDA_HOME
     TOOLKIT_ID TOOLKIT_CUDA_VER TOOLKIT_CUDA_HOME TOOLKIT_NVCC_RELEASE TOOLKIT_NCCL_VERSION
 )
@@ -1321,12 +1321,13 @@ gpu_tuned_date_label() {
 
 # gpu_tuned_native_tag_version <tag> -- the upstream version a native release tag names:
 # "1.0.0" for v1.0.0-<date>.<seq>-<variant>-cu<cuda>, "0" for the older v0.<date>.<seq>-... form (which named no
-# upstream version). Prints nothing (exit 0) for anything else.
+# upstream version). Prints nothing (exit 0) for anything else. Reads the first field of
+# gpu_tuned_native_tag_fields, so every dated form it knows works here too, the UTC stamp form
+# v1.2.0-202612241358-gb10-cu135 included (until 2026-12-24 that form printed nothing).
 gpu_tuned_native_tag_version() {
-    local t="${1:-}"
-    [[ -n "$(gpu_tuned_date_label "${t}")" ]] || return 0
-    if [[ "${t}" =~ ^v0\.[1-9][0-9]{7}\. ]]; then printf '0\n'; return 0; fi
-    if [[ "${t}" =~ ^v([0-9.]+)-[1-9][0-9]{7}\. ]]; then printf '%s\n' "${BASH_REMATCH[1]}"; fi
+    local fields
+    fields="$(gpu_tuned_native_tag_fields "${1:-}")" || return 0
+    [[ -n "${fields}" ]] && printf '%s\n' "${fields%% *}"
     return 0
 }
 

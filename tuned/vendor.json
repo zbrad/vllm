@@ -1,10 +1,10 @@
 {
   "source": "zbrad/tuned-common",
   "tool": "tools/vendor.py",
-  "commit": "c105ecca1e43fc64aeddcb90cb31dd5659604e67",
+  "commit": "151d318fdc11e85de52bd3e26b18bd0bbdb06cea",
   "last_run": {
-    "target": "c105ecca1e43fc64aeddcb90cb31dd5659604e67",
-    "base": "857029a979a5e8dc98befbe57a35f67745fc48a1",
+    "target": "151d318fdc11e85de52bd3e26b18bd0bbdb06cea",
+    "base": "c105ecca1e43fc64aeddcb90cb31dd5659604e67",
     "result": "ok",
     "message": "",
     "files": [
@@ -25,43 +25,43 @@
       {
         "dest": "tuned/common-data/devices/gb10.conf",
         "source": "devices/gb10.conf",
-        "outcome": "unchanged",
-        "sha256": "11e495f32fe21594e99f85d4ca0576ae48c96ec75de28b705c74ec0b496a9f36",
+        "outcome": "updated",
+        "sha256": "d51db427f47665eae65df422017f23d496f99238be49e40348206b348ccc65c5",
         "note": ""
       },
       {
         "dest": "tuned/common-data/devices/n1x-win.conf",
         "source": "devices/n1x-win.conf",
-        "outcome": "unchanged",
-        "sha256": "62e7a724684d84e357bbfd9cb8bcf80facb4cf25e75f094f78ded6fe68ac42d3",
+        "outcome": "updated",
+        "sha256": "889464ad3736362ce3182ea0589ff19bbdb1178ef30e5e49320492e706fd7216",
         "note": ""
       },
       {
         "dest": "tuned/common-data/devices/rtx40-win.conf",
         "source": "devices/rtx40-win.conf",
-        "outcome": "unchanged",
-        "sha256": "8c5eb1f1a470f85970bf5a9baaac51fc4b8f10af8e4744dcf346f7ecdd3387bf",
+        "outcome": "updated",
+        "sha256": "10636d4e2f74a368b6a87a10a4a094f603fc2596233109cb18cbd47a4b1f84d2",
         "note": ""
       },
       {
         "dest": "tuned/common-data/devices/rtx40.conf",
         "source": "devices/rtx40.conf",
-        "outcome": "unchanged",
-        "sha256": "279a36f6f2882d1eb3c04f3c2bab3b193ce6ece2042dd2e02803c01a12914e0a",
+        "outcome": "updated",
+        "sha256": "4e7687a2531d53e52725fb38a9ef977a63d473c1bae691c1cb62f2becdb5ec8b",
         "note": ""
       },
       {
         "dest": "tuned/common-data/devices/rtx50-win.conf",
         "source": "devices/rtx50-win.conf",
-        "outcome": "unchanged",
-        "sha256": "7c574f8362bf862621678102ee73e54e16c80f87fb3b286696e4ba9a0701bae7",
+        "outcome": "updated",
+        "sha256": "7fb054963011eaac7ccaaf87253f2db3cb3d7f745367caa36208f767bbbe2f8e",
         "note": ""
       },
       {
         "dest": "tuned/common-data/devices/rtx50.conf",
         "source": "devices/rtx50.conf",
-        "outcome": "unchanged",
-        "sha256": "1ddb538e3f6276287ea0beef50160e404d8f6b9217249d10f64f29b1aae2dbeb",
+        "outcome": "updated",
+        "sha256": "6eac9e03f1ae045d1cc9c957c614cf0c0e5590224f6a478703df54542e33d2ad",
         "note": ""
       },
       {
@@ -179,8 +179,8 @@
       {
         "dest": "tuned/common-py/tuned_common/device_spec.py",
         "source": "python/tuned_common/device_spec.py",
-        "outcome": "unchanged",
-        "sha256": "c10098bef095fc46056431be02bd9ee28bfcc5d520534705314b948f8f75100f",
+        "outcome": "updated",
+        "sha256": "1eba332dfaa8a59c6dea1e0f9de0432da44d255e4315d9bd3d6c2a15e21abfb1",
         "note": ""
       },
       {
@@ -268,6 +268,20 @@
         "note": ""
       },
       {
+        "dest": "tuned/common-py/tuned_common/mem_guard.py",
+        "source": "python/tuned_common/mem_guard.py",
+        "outcome": "added",
+        "sha256": "b7d59fc90ae6dfc771f12e3b09aef63c2d6e617873ff5840efb0a768db7d55c2",
+        "note": ""
+      },
+      {
+        "dest": "tuned/common-py/tuned_common/mem_guard_options.py",
+        "source": "python/tuned_common/mem_guard_options.py",
+        "outcome": "added",
+        "sha256": "4d96a6cbebfd7f3c97389089d9f8c452d749b7cfe699e1db5950b4ee563fc580",
+        "note": ""
+      },
+      {
         "dest": "tuned/common-py/tuned_common/native_tag.py",
         "source": "python/tuned_common/native_tag.py",
         "outcome": "unchanged",
@@ -291,7 +305,7 @@
       {
         "dest": "tuned/common-py/tuned_common/release_gates.py",
         "source": "python/tuned_common/release_gates.py",
-        "outcome": "updated",
+        "outcome": "unchanged",
         "sha256": "391272887e31ffadd1025e72902147512bd6190bf005e21110f0284dafeb34ef",
         "note": ""
       },
@@ -383,7 +397,7 @@
         "dest": "tuned/common.sh",
         "source": "tuned-common.sh",
         "outcome": "updated",
-        "sha256": "4c3be059b6d72eafa1aa1ce2682e47fd5067ab168bba6efb9ba68ad553009430",
+        "sha256": "f7091059d7b720c6e731965ca81931e554f2076f8301db8fd3379fbebff26d57",
         "note": ""
       }
     ]
