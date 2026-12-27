@@ -249,6 +249,32 @@ WHEEL_SHA="$(awk '{print $1}' "${WHEEL}.sha256")"
 echo "Wheel:  ${BUILT_NAME} ($(du -sh "${WHEEL}" | awk '{print $1}'))"
 echo "SHA256: ${WHEEL_SHA}"
 
+# The release channel, from the upstream release this branch builds (GPU_TUNED_UPSTREAM_RELEASE, tuned/repo.env):
+# none is a dev build of upstream main and vX.Y.ZrcN a release candidate, both published as pre-releases; vX.Y.Z is a
+# release, published as a full release (user, 2026-12-26). Recorded in package-info.txt, which release.sh reads.
+UPSTREAM_RELEASE="${GPU_TUNED_UPSTREAM_RELEASE:-}"
+if [[ -z "${UPSTREAM_RELEASE}" ]]; then
+    CHANNEL="dev"
+    CHANNEL_LINE="dev (a build of upstream main, not of an upstream release tag; published as a pre-release)"
+    UPSTREAM_BASE="${GPU_TUNED_UPSTREAM_REF} merge-base $(git merge-base HEAD "${GPU_TUNED_UPSTREAM_REF}" 2>/dev/null || echo unknown)"
+elif [[ "${UPSTREAM_RELEASE}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+rc[0-9]+$ ]]; then
+    CHANNEL="rc"
+    CHANNEL_LINE="release candidate (a build of upstream pre-release tag ${UPSTREAM_RELEASE}; published as a pre-release)"
+elif [[ "${UPSTREAM_RELEASE}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    CHANNEL="release"
+    CHANNEL_LINE="release (a build of upstream release tag ${UPSTREAM_RELEASE}; published as a full release)"
+else
+    echo "ERROR: GPU_TUNED_UPSTREAM_RELEASE=${UPSTREAM_RELEASE} (tuned/repo.env) is not vX.Y.Z or vX.Y.ZrcN." >&2
+    exit 1
+fi
+if [[ -n "${UPSTREAM_RELEASE}" ]]; then
+    TAG_SHA="$(git rev-parse --short=12 "${UPSTREAM_RELEASE}^{commit}" 2>/dev/null)" \
+        || { echo "ERROR: upstream tag ${UPSTREAM_RELEASE} is not in this checkout (git fetch upstream --tags)." >&2; exit 1; }
+    git merge-base --is-ancestor "${UPSTREAM_RELEASE}" HEAD \
+        || { echo "ERROR: upstream tag ${UPSTREAM_RELEASE} is not merged into HEAD." >&2; exit 1; }
+    UPSTREAM_BASE="tag ${UPSTREAM_RELEASE} (${TAG_SHA})"
+fi
+
 # H5: a DRAFT notes file if none exists yet or the existing one is still a draft; release.sh refuses it until a
 # person has reviewed it and removed the banner. The numbers come from the attached test log (G4).
 NOTES="tuned/releases/RELEASE_NOTES_${RELEASE_TAG#v}.md"
@@ -262,10 +288,10 @@ if [[ ! -f "${NOTES}" ]] || head -1 "${NOTES}" | grep -q '^<!-- DRAFT'; then
         echo ""
         echo "Single-arch vllm wheel for ${GPU_TUNED_HW_LABEL} (TORCH_CUDA_ARCH_LIST=${TORCH_CUDA_ARCH_LIST}), CUDA ${CUDA_VER}."
         echo ""
-        echo "- Channel: dev (a build of upstream main, not of an upstream release tag; published as a pre-release)"
-        echo "- Release label: ${LABEL} (UTC date of the tuned commit)"
+        echo "- Channel: ${CHANNEL_LINE}"
+        echo "- Release label: ${LABEL} (UTC build time, YYYYMMDDhhmm)"
         echo "- Built from commit ${BUILD_COMMIT}; tested at ${TESTED_COMMIT}"
-        echo "- Upstream base: ${GPU_TUNED_UPSTREAM_REF} merge-base $(git merge-base HEAD "${GPU_TUNED_UPSTREAM_REF}" 2>/dev/null || echo unknown)"
+        echo "- Upstream base: ${UPSTREAM_BASE}"
         if [[ -n "${GPU_TUNED_FLASH_ATTN_WHEEL_URL}" ]]; then
             # The URL-pinned names in the requirements file, so the list follows it (gb10 added torchvision).
             prebuilt="$(sed -nE 's/^([A-Za-z0-9_.-]+) @ .*/\1/p' "requirements/${GPU_TUNED_VARIANT}.txt" | paste -sd, - | sed 's/,/, /g')"
@@ -302,6 +328,7 @@ cuda_tag=${CUDA_TAG}
 variant=${GPU_TUNED_VARIANT}
 sha256=${WHEEL_SHA}
 triton_cache=${TRITON_CACHE_STATE}
+channel=${CHANNEL}
 INFO
 
 echo ""

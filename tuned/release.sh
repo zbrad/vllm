@@ -60,10 +60,18 @@ if [[ "${GPU_TUNED_TRITON_CACHE_ONLY:-false}" == "true" ]]; then
 fi
 
 echo ""
-# Every build here is of upstream main (a PEP 440 .devN version), never of an upstream v0.X.Y tag: the dev channel only
-# (user, 2026-11-16: "dev-only for vllm, publish as pre-releases"). The marker records it, so publish.sh publishes a
-# GitHub pre-release, which is never marked Latest.
-GPU_TUNED_PRERELEASE=1 gpu_tuned_release_ready "${MARKER}" "zbrad/vllm" "${RELEASE_TAG}" "${RELEASE_TITLE}" \
+# The channel is the package's (package-info.txt channel=, from GPU_TUNED_UPSTREAM_RELEASE when it was packaged): dev
+# (upstream main) and rc (an upstream release candidate) publish as GitHub pre-releases, never marked Latest; release
+# (an upstream vX.Y.Z tag) as a full release (user, 2026-12-26; replaces 2026-11-16 "dev-only for vllm, publish as
+# pre-releases"). The marker records it, and publish.sh follows the marker.
+CHANNEL="$(info channel)"
+case "${CHANNEL}" in
+    dev|rc) PRERELEASE=1 ;;
+    release) PRERELEASE= ;;
+    *) echo "ERROR: ${INFO} has no channel= (dev, rc or release): packaged before channels were recorded; run tuned/package.sh again." >&2; exit 1 ;;
+esac
+echo "  channel: ${CHANNEL} ($([[ -n "${PRERELEASE}" ]] && echo "pre-release" || echo "full release"))"
+GPU_TUNED_PRERELEASE="${PRERELEASE}" gpu_tuned_release_ready "${MARKER}" "zbrad/vllm" "${RELEASE_TAG}" "${RELEASE_TITLE}" \
     "${RELEASE_NOTES_FILE}" \
     "${WHEEL}#${WHEEL_NAME}" \
     "${WHEEL}.sha256#${WHEEL_NAME}.sha256" \
