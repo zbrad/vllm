@@ -1,10 +1,10 @@
 {
   "source": "zbrad/tuned-common",
   "tool": "tools/vendor.py",
-  "commit": "a55ad736abe4aa68df49500ce47889d8f439babb",
+  "commit": "d7f4a37d20512d3b2cbd1f8165d70def65440e71",
   "last_run": {
-    "target": "a55ad736abe4aa68df49500ce47889d8f439babb",
-    "base": "1533e6edec1c77d31ae86a75d6183395201453eb",
+    "target": "d7f4a37d20512d3b2cbd1f8165d70def65440e71",
+    "base": "a55ad736abe4aa68df49500ce47889d8f439babb",
     "result": "ok",
     "message": "",
     "files": [
@@ -200,7 +200,7 @@
       {
         "dest": "tuned/common-py/tuned_common/gguf_locator.py",
         "source": "python/tuned_common/gguf_locator.py",
-        "outcome": "added",
+        "outcome": "unchanged",
         "sha256": "1bfd7e8c6534c4639436c66824ce04e9bbebe0de3fc022124f8872ed542641c9",
         "note": ""
       },
@@ -291,28 +291,28 @@
       {
         "dest": "tuned/common-py/tuned_common/model_server.py",
         "source": "python/tuned_common/model_server.py",
-        "outcome": "added",
+        "outcome": "unchanged",
         "sha256": "46f4d0513291b3dddc8982ab23bf758427edb3fd097b10c9fec3d45fe3a753d7",
         "note": ""
       },
       {
         "dest": "tuned/common-py/tuned_common/model_suite.py",
         "source": "python/tuned_common/model_suite.py",
-        "outcome": "added",
-        "sha256": "2b069802de7e03b18d26cb2b0bb7eca7d3fb492e86f186cfba3a81e4ec29a4ee",
+        "outcome": "updated",
+        "sha256": "6e1ad5e9f21a92f2ecd682b4527b24d41b1ca92f8408bd9b91a5e74fb8c6c40e",
         "note": ""
       },
       {
         "dest": "tuned/common-py/tuned_common/model_suite_case.py",
         "source": "python/tuned_common/model_suite_case.py",
-        "outcome": "added",
+        "outcome": "unchanged",
         "sha256": "4f99d8bb6f54abd225763328f7afb01655115d4e75b611ad6ba30553bc60784e",
         "note": ""
       },
       {
         "dest": "tuned/common-py/tuned_common/model_suite_prompt.py",
         "source": "python/tuned_common/model_suite_prompt.py",
-        "outcome": "added",
+        "outcome": "unchanged",
         "sha256": "9feb2c48d1384c22d0a7542fa2e880c355194a4fac26bab7ca46001e479f9567",
         "note": ""
       },
