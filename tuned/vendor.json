@@ -1,10 +1,10 @@
 {
   "source": "zbrad/tuned-common",
   "tool": "tools/vendor.py",
-  "commit": "1533e6edec1c77d31ae86a75d6183395201453eb",
+  "commit": "a55ad736abe4aa68df49500ce47889d8f439babb",
   "last_run": {
-    "target": "1533e6edec1c77d31ae86a75d6183395201453eb",
-    "base": "151d318fdc11e85de52bd3e26b18bd0bbdb06cea",
+    "target": "a55ad736abe4aa68df49500ce47889d8f439babb",
+    "base": "1533e6edec1c77d31ae86a75d6183395201453eb",
     "result": "ok",
     "message": "",
     "files": [
@@ -198,6 +198,13 @@
         "note": ""
       },
       {
+        "dest": "tuned/common-py/tuned_common/gguf_locator.py",
+        "source": "python/tuned_common/gguf_locator.py",
+        "outcome": "added",
+        "sha256": "1bfd7e8c6534c4639436c66824ce04e9bbebe0de3fc022124f8872ed542641c9",
+        "note": ""
+      },
+      {
         "dest": "tuned/common-py/tuned_common/gh_cli.py",
         "source": "python/tuned_common/gh_cli.py",
         "outcome": "unchanged",
@@ -270,7 +277,7 @@
       {
         "dest": "tuned/common-py/tuned_common/mem_guard.py",
         "source": "python/tuned_common/mem_guard.py",
-        "outcome": "updated",
+        "outcome": "unchanged",
         "sha256": "df31b9c9099eeb48e87a30ad768b48103bc630c27e7e1e2e26ac52f4dd4ea7c3",
         "note": ""
       },
@@ -279,6 +286,34 @@
         "source": "python/tuned_common/mem_guard_options.py",
         "outcome": "unchanged",
         "sha256": "4d96a6cbebfd7f3c97389089d9f8c452d749b7cfe699e1db5950b4ee563fc580",
+        "note": ""
+      },
+      {
+        "dest": "tuned/common-py/tuned_common/model_server.py",
+        "source": "python/tuned_common/model_server.py",
+        "outcome": "added",
+        "sha256": "46f4d0513291b3dddc8982ab23bf758427edb3fd097b10c9fec3d45fe3a753d7",
+        "note": ""
+      },
+      {
+        "dest": "tuned/common-py/tuned_common/model_suite.py",
+        "source": "python/tuned_common/model_suite.py",
+        "outcome": "added",
+        "sha256": "2b069802de7e03b18d26cb2b0bb7eca7d3fb492e86f186cfba3a81e4ec29a4ee",
+        "note": ""
+      },
+      {
+        "dest": "tuned/common-py/tuned_common/model_suite_case.py",
+        "source": "python/tuned_common/model_suite_case.py",
+        "outcome": "added",
+        "sha256": "4f99d8bb6f54abd225763328f7afb01655115d4e75b611ad6ba30553bc60784e",
+        "note": ""
+      },
+      {
+        "dest": "tuned/common-py/tuned_common/model_suite_prompt.py",
+        "source": "python/tuned_common/model_suite_prompt.py",
+        "outcome": "added",
+        "sha256": "9feb2c48d1384c22d0a7542fa2e880c355194a4fac26bab7ca46001e479f9567",
         "note": ""
       },
       {
