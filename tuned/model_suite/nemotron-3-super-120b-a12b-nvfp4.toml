@@ -1,0 +1,18 @@
+# the serve args of tuned/triton_cache_recipes/nemotron-3-super-120b-a12b-nvfp4.txt, at its pinned revision.
+tier = "large"
+model = "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4"
+args = ["--mamba-backend", "flashinfer", "--max-model-len", "8192", "--gpu-memory-utilization", "0.70", "--revision", "4f0cf9daaeb7a4d5e23f80a00e7ed15f0e03caf6"]
+timeout_s = 3600
+
+[[prompts]]
+kind = "completion"
+text = "The capital of France is"
+expect = ["Paris"]
+max_tokens = 16
+
+[[prompts]]
+kind = "chat"
+text = "What is 7 times 8? Reply with just the number."
+expect = ["56"]
+max_tokens = 64
+extra = { chat_template_kwargs = { enable_thinking = false } }

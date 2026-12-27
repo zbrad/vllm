@@ -14,10 +14,16 @@ CUDA_TAG=cu134 bash tuned/build.sh gb10        # build venv, dependencies, then 
 CUDA_TAG=cu134 bash tuned/pre_package_test.sh gb10   # install that wheel --no-deps in the venv and run the gate
 CUDA_TAG=cu134 bash tuned/package.sh gb10      # stamp staged copies, sha256, package-info.txt, DRAFT notes
 CUDA_TAG=cu134 bash tuned/post_package_test.sh gb10  # install the packaged wheel, check it, three upstream tests, gated parts
+CUDA_TAG=cu134 bash tuned/model_suite_test.sh gb10  # serve each tuned/model_suite/ case with the packaged wheel, check its answers
 # review tuned/releases/RELEASE_NOTES_<version>.md, remove the DRAFT banner, commit and push
 CUDA_TAG=cu134 bash tuned/release.sh gb10      # every gate reported together; on pass writes RELEASE_READY_gb10 (publishes nothing)
 CUDA_TAG=cu134 bash tuned/publish.sh gb10      # publish exactly what release.sh's gates saw (refuses if HEAD, notes or assets changed)
 ```
+
+`model_suite_test.sh` runs tuned-common's models suite: each case in `tuned/model_suite/` (one model, its recipe's
+serve arguments, tier small, medium or large) is served under the memory guard and asked a few greedy prompts with
+expected answers. `release.sh` requires a passing run at tier large (every case) on the packaged wheel; `small` as a
+second argument runs a quick check.
 
 A variant whose `tuned/repo.env` sets `GPU_TUNED_TRITON_CACHE_ONLY="true"` ships its Triton kernels pre-built
 (`TunedFlags.TRITON_CACHE_ONLY`, `vllm/ext/triton_gate.py`): any kernel the cache lacks fails, at startup or while

@@ -1,6 +1,6 @@
 #!/bin/bash
 # tuned/release.sh <variant> — run the release gates for the wheel tuned/package.sh made. Stage order:
-#   build.sh -> pre_package_test.sh -> package.sh -> post_package_test.sh -> (review and commit tuned/releases/RELEASE_NOTES_<version>.md) -> this -> publish.sh
+#   build.sh -> pre_package_test.sh -> package.sh -> post_package_test.sh -> model_suite_test.sh -> (review and commit tuned/releases/RELEASE_NOTES_<version>.md) -> this -> publish.sh
 # It never builds, tests, packages or publishes (docs/ARCHITECTURE.md B3, I5). If every gate passes it writes the
 # ready-marker (gpu_tuned_release_ready, RELEASE_READY_<variant>); tuned/publish.sh <variant> publishes exactly what
 # the gates saw. The gates are the common ones in tuned-common (gpu_tuned_release_gates), all reported together.
@@ -59,6 +59,22 @@ if [[ "${GPU_TUNED_TRITON_CACHE_ONLY:-false}" == "true" ]]; then
     echo "  ok: kernels shipped; recipes and acceptance passed with the gate on"
 fi
 
+# The models suite (tuned/model_suite_test.sh): at tier large, every case in tuned/model_suite/, on this wheel, passed,
+# newer than the wheel.
+MODEL_SUITE_LOG="${GPU_TUNED_RELEASES_DIR}/MODEL_SUITE_RESULTS_${GPU_TUNED_VARIANT}.log"
+N_CASES="$(find "${REPODIR}/tuned/model_suite" -maxdepth 1 -name '*.toml' | wc -l)"
+[[ -f "${MODEL_SUITE_LOG}" ]] \
+    || { echo "ERROR: no ${MODEL_SUITE_LOG}; run CUDA_TAG=${CUDA_TAG} bash tuned/model_suite_test.sh ${GPU_TUNED_VARIANT}." >&2; exit 1; }
+grep -qxF "wheel: ${WHEEL_NAME}" "${MODEL_SUITE_LOG}" && grep -qxF "sha256: $(info sha256)" "${MODEL_SUITE_LOG}" \
+    || { echo "ERROR: ${MODEL_SUITE_LOG} tested another wheel than ${WHEEL_NAME} ($(info sha256))." >&2; exit 1; }
+grep -qxF "tier: large" "${MODEL_SUITE_LOG}" && grep -q "^cases: ${N_CASES} (" "${MODEL_SUITE_LOG}" \
+    || { echo "ERROR: ${MODEL_SUITE_LOG} did not run all ${N_CASES} cases (tier large)." >&2; exit 1; }
+grep -q '^=== Model suite summary: passed' "${MODEL_SUITE_LOG}" \
+    || { echo "ERROR: the models suite did not pass: $(grep '^=== Model suite summary' "${MODEL_SUITE_LOG}" || echo 'no summary line')." >&2; exit 1; }
+[[ "${MODEL_SUITE_LOG}" -nt "${WHEEL}" ]] \
+    || { echo "ERROR: ${MODEL_SUITE_LOG} is older than ${WHEEL}; run tuned/model_suite_test.sh again." >&2; exit 1; }
+echo "  ok: models suite passed: all ${N_CASES} cases, this wheel, newer than it"
+
 echo ""
 # The channel is the package's (package-info.txt channel=, from GPU_TUNED_UPSTREAM_RELEASE when it was packaged): dev
 # (upstream main) and rc (an upstream release candidate) publish as GitHub pre-releases, never marked Latest; release
@@ -76,6 +92,7 @@ GPU_TUNED_PRERELEASE="${PRERELEASE}" gpu_tuned_release_ready "${MARKER}" "zbrad/
     "${WHEEL}#${WHEEL_NAME}" \
     "${WHEEL}.sha256#${WHEEL_NAME}.sha256" \
     "${TEST_LOG}#Pre-package test results (${GPU_TUNED_VARIANT})" \
-    "${POST_LOG}#Post-package test results (${GPU_TUNED_VARIANT})" || exit 1
+    "${POST_LOG}#Post-package test results (${GPU_TUNED_VARIANT})" \
+    "${MODEL_SUITE_LOG}#Models suite results (${GPU_TUNED_VARIANT})" || exit 1
 
 echo "Done."

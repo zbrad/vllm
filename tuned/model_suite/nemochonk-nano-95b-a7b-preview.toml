@@ -1,0 +1,20 @@
+# the serve args of tuned/triton_cache_recipes/nemochonk-nano-95b-a7b-preview.txt, at its pinned revision.
+tier = "large"
+model = "mistralai/NemoChonk-Nano-95B-A7B-Preview"
+args = ["--tokenizer-mode", "mistral", "--config-format", "mistral", "--load-format", "mistral", "--max-model-len", "8192", "--gpu-memory-utilization", "0.65", "--revision", "001e8a39c5a0559a4da5683056bcc5547f0a2a18"]
+timeout_s = 3600
+
+[[prompts]]
+kind = "completion"
+text = "The capital of France is"
+expect = ["Paris"]
+max_tokens = 16
+
+[[prompts]]
+kind = "chat"
+text = "What is 7 times 8? Reply with just the number."
+expect = ["56"]
+max_tokens = 512
+# The Mistral tokenizer refuses chat_template_kwargs (HTTP 400); NemoChonk takes reasoning_effort, and with no
+# --reasoning-parser its thinking comes back in content as [THINK]...[/THINK] before the answer.
+extra = { reasoning_effort = "low" }

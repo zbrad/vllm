@@ -1,0 +1,18 @@
+# the serve args of tuned/triton_cache_recipes/lfm2.5-24b-a2b.txt.
+tier = "medium"
+model = "LiquidAI/LFM2.5-24B-A2B"
+args = ["--max-model-len", "512", "--gpu-memory-utilization", "0.50"]
+timeout_s = 1800
+
+[[prompts]]
+kind = "completion"
+text = "The capital of France is"
+expect = ["Paris"]
+max_tokens = 16
+
+[[prompts]]
+kind = "chat"
+text = "What is 7 times 8? Reply with just the number."
+expect = ["56"]
+max_tokens = 64
+extra = { chat_template_kwargs = { enable_thinking = false } }

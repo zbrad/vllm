@@ -1,0 +1,18 @@
+# the serve args of tuned/triton_cache_recipes/nemotron-3-nano-4b-bf16.txt (the shipped wheel runs only recorded kernels).
+tier = "small"
+model = "nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16"
+args = ["--max-model-len", "8192", "--gpu-memory-utilization", "0.30"]
+timeout_s = 900
+
+[[prompts]]
+kind = "completion"
+text = "The capital of France is"
+expect = ["Paris"]
+max_tokens = 16
+
+[[prompts]]
+kind = "chat"
+text = "What is 7 times 8? Reply with just the number."
+expect = ["56"]
+max_tokens = 64
+extra = { chat_template_kwargs = { enable_thinking = false } }
